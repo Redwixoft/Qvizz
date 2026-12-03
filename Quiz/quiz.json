@@ -12,7 +12,6 @@
   "departments": {
     "enabled": true,
     "list": [
-      { "name": "Group", "teams": "Teams/functions", "color": "#5b6478" },
       { "name": "Client & Commercial", "teams": "Client Management / Sales, Marketing, Product & Digital Channels", "color": "#e0457b" },
       { "name": "Markets & Research", "teams": "Trading & Brokerage, Market Data, Research", "color": "#0aa3a3" },
       { "name": "Operations & Client Service", "teams": "Business Operations, Support", "color": "#ff7a1a" },
