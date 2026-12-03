@@ -54,6 +54,8 @@ public sealed class Question
     public QuestionType Type { get; set; }
     public string Text { get; set; } = "";
     public string? Image { get; set; }
+    /// <summary>Also show the question's picture on the phones (tap to enlarge), e.g. a photo people should look at closely.</summary>
+    public bool ImageOnPhones { get; set; }
 
     /// <summary>Optional: a few words on why the answer is right, shown with the correct answer on the big screen.</summary>
     public string? Explanation { get; set; }

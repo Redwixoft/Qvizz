@@ -108,7 +108,9 @@ public sealed record PublicQuestion(
     string? TopLabel,
     string? BottomLabel,
     /// <summary>MultipleChoice: a picture per option, or empty.</summary>
-    IReadOnlyList<string?> OptionImages);
+    IReadOnlyList<string?> OptionImages,
+    /// <summary>The phones show the question's picture too.</summary>
+    bool ImageOnPhones = false);
 
 public sealed record ClosestGuess(string Nickname, string? AvatarUrl, int Seat, double Guess, int Points);
 

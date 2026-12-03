@@ -1,5 +1,5 @@
 (() => {
-  const { LETTERS, esc, $, face, item, optClass, fmt, ICON, move, Countdown, renderTimer, connect, toast } = Qvizz;
+  const { LETTERS, esc, $, face, item, optClass, fmt, ICON, move, Countdown, renderTimer, connect, toast, colourOf } = Qvizz;
   const ID_KEY = 'qvizz.playerId';
   const conn = connect();
   const countdown = new Countdown();
@@ -10,6 +10,7 @@
   let renderedKey = null;
   let grouping = null;     // { qi, order: [...], selected }
   let picking = false;     // local "which department are you from?" screen
+  let compare = null;      // after the game: { id, data } while comparing with another player
   let departments = [];    // from the quiz settings (empty when switched off)
   const ASKED_KEY = 'qvizz.departmentAsked';   // player id that has already seen the department question
   fetch('/look.json').then(r => r.json()).then(l => { departments = l.departments || []; }).catch(() => {});
@@ -30,7 +31,7 @@
 
   conn.on('reset', () => {
     localStorage.removeItem(ID_KEY);
-    state = null; drawing = false; renderedKey = null;
+    state = null; drawing = false; renderedKey = null; compare = null;
     showJoin('A new game is starting. Take a seat again!');
   });
 
@@ -242,13 +243,26 @@
 
   // ---------- reading: the question alone, answers follow on their own ----------
   function showReading(s) {
-    app.innerHTML = `<div class="panel read"><small>Question ${s.questionIndex + 1} of ${s.questionCount}</small><h2>${esc(s.question.text)}</h2></div>
+    app.innerHTML = `<div class="panel read"><small>Question ${s.questionIndex + 1} of ${s.questionCount}</small><h2>${esc(s.question.text)}</h2></div>${phonePic(s)}
       <div class="center"><p class="soft">Answers appear in</p><div id="cd" class="num on-board read-cd"></div></div>${meChip(s)}`;
     countdown.start(s.remainingMs, secs => { const t = $('#cd'); if (t) t.textContent = secs; });
   }
 
   // ---------- question ----------
   const topbar = s => `<div class="pq"><p>${esc(s.question.text)}</p><b class="tok" id="timer"></b></div>`;
+  // The question's picture, when the quiz says the phones should show it too. Tap it to see it full screen.
+  const phonePic = s => s.question?.imageOnPhones && s.question.image
+    ? `<button type="button" class="qpic" aria-label="Show the picture full screen"><img src="${esc(s.question.image)}" alt=""></button>` : '';
+  document.addEventListener('click', e => {
+    const open = e.target.closest('.qpic');
+    if (open) {
+      const z = document.createElement('div');
+      z.className = 'pic-zoom';
+      z.innerHTML = `<img src="${open.querySelector('img').getAttribute('src')}" alt=""><span>Tap to close</span>`;
+      z.onclick = () => z.remove();
+      document.body.append(z);
+    }
+  });
 
   async function send(method, ...args) {
     const err = await conn.invoke(method, ...args).catch(e => e.message);
@@ -284,7 +298,7 @@
         </form>`;
     }
     const spacer = q.type === 'ClosestNumber' ? '<div style="flex:1"></div>' : '';
-    app.innerHTML = topbar(s) + body + `<div id="answerStatus" class="pstatus"></div>` + spacer + meChip(s);
+    app.innerHTML = topbar(s) + phonePic(s) + body + `<div id="answerStatus" class="pstatus"></div>` + spacer + meChip(s);
     countdown.start(s.remainingMs, secs => renderTimer($('#timer'), secs));
 
     app.querySelectorAll('.abtn').forEach(b => b.onclick = () => {
@@ -534,11 +548,109 @@
     return `<section class="recap standings-list" aria-label="Final standings">
       <h3>Final standings</h3>
       <ol>${s.finalStandings.map(p => `
-        <li class="${p.id === s.me.id ? 'me-row' : ''}"><b class="rk num">${p.rank}</b>${face(p)}<span class="nm">${esc(p.nickname)}</span><b class="num sc">${fmt(p.score)}</b></li>`).join('')}</ol>
+        <li class="${p.id === s.me.id ? 'me-row' : ''}"><b class="rk num">${p.rank}</b>${face(p)}<span class="nm">${esc(p.nickname)}</span><b class="num sc">${fmt(p.score)}</b>${p.id === s.me.id
+          ? '<span class="you-tag">You</span>'
+          : `<button type="button" class="cmp-btn" data-compare="${p.id}" aria-label="Compare your answers with ${esc(p.nickname)}">Compare</button>`}</li>`).join('')}</ol>
     </section>`;
   }
 
+  // ---------- after the game: you vs another player ----------
+  async function openCompare(id, button) {
+    if (button) { button.disabled = true; button.textContent = '…'; }
+    const data = await conn.invoke('Compare', id).catch(() => null);
+    if (!data) { toast('Could not load that comparison.'); if (button) { button.disabled = false; button.textContent = 'Compare'; } return; }
+    compare = { id, data };
+    renderedKey = null;
+    render();
+    scrollTo(0, 0);
+  }
+
+  function closeCompare() {
+    const id = compare?.id;
+    compare = null;
+    renderedKey = null;
+    render();
+    // back to where they were: the row of the player they compared with
+    document.querySelector(`[data-compare="${id}"]`)?.closest('li')?.scrollIntoView({ block: 'center' });
+  }
+
+  function showCompare(s, d) {
+    const a = d.me, b = d.other;
+    const ca = colourOf(a.player), cbRaw = colourOf(b.player);
+    const cb = cbRaw === ca ? '#14213d' : cbRaw;   // two players with the same colour: the other one goes dark
+    const n = a.answers.length;
+    let won = 0, lost = 0, even = 0;
+    a.answers.forEach((x, i) => { const y = b.answers[i]; if (x.points > y.points) won++; else if (x.points < y.points) lost++; else even++; });
+    const lead = a.player.score - b.player.score;
+    const verdict = lead > 0 ? `You beat ${esc(b.player.nickname)} by ${fmt(lead)} points`
+      : lead < 0 ? `${esc(b.player.nickname)} beat you by ${fmt(-lead)} points`
+      : 'Dead heat: exactly the same score';
+    const side = (r, who) => {
+      const cls = !r.answered ? 'none' : r.correct ? 'good' : r.points > 0 ? 'part' : 'bad';
+      const mark = !r.answered ? '–' : r.correct ? ICON.check('#23843a') : r.points > 0 ? ICON.check('#8a6400') : ICON.cross('#d93a28');
+      return `<div class="cmp-side ${cls}" aria-label="${who}"><i>${mark}</i><span>${esc(r.yourAnswer)}</span><em>+${r.points}</em></div>`;
+    };
+    const rows = a.answers.map((x, i) => {
+      const y = b.answers[i];
+      const win = x.points > y.points ? 'a' : x.points < y.points ? 'b' : '';
+      const right = x.correctAnswer && !(x.correct && y.correct) ? `<div class="cq-right">Answer: <b>${esc(x.correctAnswer)}</b></div>` : '';
+      return `<li class="win-${win || 'even'}"><div class="cq"><b>${x.number}</b><span>${esc(x.question)}</span></div>
+        <div class="cmp-ans">${side(x, 'You')}${side(y, b.player.nickname)}</div>${right}</li>`;
+    }).join('');
+    app.innerHTML = `
+      <div class="cmp" style="--ca:${ca};--cb:${cb}">
+        <button type="button" class="cmp-back" id="cmpBack">← Final standings</button>
+        <section class="cmp-head">
+          <div class="cmp-p a">${face(a.player)}<b>You</b><span>#${a.player.rank} · ${fmt(a.player.score)} pts</span></div>
+          <span class="vs">vs</span>
+          <div class="cmp-p b">${face(b.player)}<b class="nm">${esc(b.player.nickname)}</b><span>#${b.player.rank} · ${fmt(b.player.score)} pts</span></div>
+          <p class="verdict">${verdict}</p>
+          <div class="tally"><span class="a"><b>${won}</b>yours</span><span><b>${even}</b>even</span><span class="b"><b>${lost}</b>theirs</span></div>
+        </section>
+        <section class="cmp-card">
+          <h3>The climb</h3>
+          <p class="hint">Your places after each question (1 to ${n}). Higher is better.</p>
+          ${ladder(a, b, d.playerCount, n)}
+          <div class="legend"><span class="a"><i></i>You</span><span class="b"><i></i>${esc(b.player.nickname)}</span></div>
+        </section>
+        <section class="cmp-card">
+          <h3>Answer by answer</h3>
+          <div class="cmp-cols"><span class="a">You</span><span class="b">${esc(b.player.nickname)}</span></div>
+          <ol class="cmp-list">${rows}</ol>
+        </section>
+        <button type="button" class="btn light plastic" id="cmpBack2">Back to the final standings</button>
+      </div>`;
+    $('#cmpBack').onclick = closeCompare;
+    $('#cmpBack2').onclick = closeCompare;
+  }
+
+  // Both players' place after every question, as two lines on a ladder (1st place at the top).
+  function ladder(a, b, players, n) {
+    const W = 320, H = 196, L = 34, R = 14, T = 14, B = 28;
+    const w = W - L - R, h = H - T - B, maxRank = Math.max(2, players);
+    const x = i => L + (n > 1 ? i * w / (n - 1) : w / 2);
+    const y = r => T + (r - 1) * h / (maxRank - 1);
+    const path = ranks => {
+      let d = '', pen = false;
+      ranks.forEach((r, i) => { if (r == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)} ${y(r).toFixed(1)} `; pen = true; });
+      return d;
+    };
+    const dots = (ranks, cls) => ranks.map((r, i) => r == null ? '' : `<circle class="${cls}" cx="${x(i).toFixed(1)}" cy="${y(r).toFixed(1)}" r="${i === n - 1 ? 5 : 3}"/>`).join('');
+    const every = Math.max(1, Math.ceil(n / 8));
+    const xs = Array.from({ length: n }, (_, i) => i).filter(i => i % every === 0 || i === n - 1)
+      .map(i => `<text class="ax" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${i + 1}</text>`).join('');
+    const mid = Math.round((maxRank + 1) / 2);
+    const ys = [...new Set([1, mid, maxRank])].map(r => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(r)}" y2="${y(r)}"/><text class="ax" x="${L - 6}" y="${y(r) + 4}" text-anchor="end">#${r}</text>`).join('');
+    const last = (ranks, cls) => { const r = ranks[n - 1]; return r == null ? '' : `<text class="end ${cls}" x="${x(n - 1) - 8}" y="${y(r) - 9}" text-anchor="end">#${r}</text>`; };
+    return `<svg class="ladder-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your place and their place after each question">
+      ${ys}${xs}
+      <path class="line b" d="${path(b.ranks)}"/><path class="line a" d="${path(a.ranks)}"/>
+      ${dots(b.ranks, 'b')}${dots(a.ranks, 'a')}${last(b.ranks, 'b')}${last(a.ranks, 'a')}
+    </svg>`;
+  }
+
   function showFinished(s) {
+    if (compare) return showCompare(s, compare.data);
     const rank = s.me.rank;
     const fills = ['#ffd36b', '#eef1f6', '#e9a56c'];
     const titles = ['Gold', 'Silver', 'Bronze'];
@@ -551,9 +663,10 @@
         ${face(s.me, 'pawn')}
         <p class="soft">${rank === 1 ? 'Champion of the table. Take a bow!' : podium ? 'On the podium. What a game!' : 'Thanks for playing. Rematch next time?'}</p>
         ${myAwards(s)}
-        ${finalStandings(s)}
         ${recap(s)}
+        ${finalStandings(s)}
       </div>`;
+    app.querySelectorAll('[data-compare]').forEach(b => b.onclick = () => openCompare(b.dataset.compare, b));
   }
 
   // ================= connection =================

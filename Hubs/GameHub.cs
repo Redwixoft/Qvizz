@@ -56,6 +56,8 @@ public sealed class GameHub(GameService game, IConfiguration config) : Hub
     public Task<string?> SetAvatar(string dataUrl) => game.SetAvatarAsync(Context.ConnectionId, dataUrl);
     /// <summary>Optional: the player's department (a name from the quiz settings); null or empty clears it.</summary>
     public Task<string?> SetDepartment(string? department) => game.SetDepartmentAsync(Context.ConnectionId, department);
+    /// <summary>After the game: this player's answers and ladder next to another player's.</summary>
+    public Task<CompareView?> Compare(Guid otherId) => game.CompareAsync(Context.ConnectionId, otherId);
     public Task<string?> AnswerChoice(int choice) => game.AnswerChoiceAsync(Context.ConnectionId, choice);
     public Task<string?> AnswerGrouping(int[] order) => game.AnswerGroupingAsync(Context.ConnectionId, order);
     public Task<string?> AnswerNumber(double? number) => game.AnswerNumberAsync(Context.ConnectionId, number);

@@ -66,7 +66,8 @@ Any question can have an explanation, shown with the correct answer on the big s
 `"explanation": "Why the answer is right"` and/or `"explanationImage": "/images/file.jpg"` (the picture takes the place of the
 question's picture on the answer screen). Both are optional.
 Any question can have a picture: `"image": "/images/file.jpg"`. It shows large on the presenter screen only
-(landscape pictures between the question and the answers, portrait ones beside them). Use JPG/PNG/WebP around 1600px wide.
+(landscape pictures between the question and the answers, portrait ones beside them). Add `"imageOnPhones": true` to show it on the
+phones too (players can tap it to see it full screen). Use JPG/PNG/WebP around 1600px wide.
 
 ## Departments
 
