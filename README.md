@@ -55,7 +55,8 @@ a live copy in memory so phones get instant responses.
 
 Edit `Quiz/quiz.json` and restart. Put images in `wwwroot/images/` and reference them as `/images/file.jpg`.
 Question types: `MultipleChoice` (4 options + `correctIndex`, optional `optionImages`: 4 pictures shown with the options;
-with empty option texts (`""`) the answers are only the pictures, shown large), `TrueFalse` (`correctBool`),
+with empty option texts (`""`) the answers are only the pictures, shown large; optional `optionNames`: a name for each
+picture, shown only once the answer is revealed), `TrueFalse` (`correctBool`),
 `Grouping` (`pairs` of `left`/`right`, each with `text` and/or `image`), `ClosestNumber` (`correctNumber`, optional `unit`),
 `Ordering` (3-6 `items`, each with `text` and/or `image`, listed in the RIGHT order top to bottom; players get them
 shuffled; optional `topLabel` / `bottomLabel` notes beside the two ends, e.g. "Longest in the company" / "Newest").
@@ -67,9 +68,17 @@ question's picture on the answer screen). Both are optional.
 Any question can have a picture: `"image": "/images/file.jpg"`. It shows large on the presenter screen only
 (landscape pictures between the question and the answers, portrait ones beside them). Use JPG/PNG/WebP around 1600px wide.
 
+## Departments
+
+Optional, set in `Quiz/quiz.json` under `"departments"` (a list of `name`, `teams` and `color`; `"enabled": false` switches it
+all off). After their nickname, players may pick their department (or skip it, and change it later in the lobby). Their face is
+then ringed in the department colour everywhere. After the awards, when at least 3 departments have players, the big screen
+shows a department podium: the top 3 by **average** points per player (two decimals), so big departments don't win by size.
+
 ## Old games
 
-The final screen has **Full standings** (everyone in this game) and **Old games**: every played game, newest first,
+The final screen shows the podium and places 4-10 (with a small button for everyone else); each phone shows the full
+final standings. **Old games** (corner toolbar) lists every played game, newest first,
 with its full standings, a grid of every player's answer to every question, each question with everyone's answers
 (matching and ordering show the whole arrangement), and the awards. Games are kept in the database; without one,
 old games are kept in memory until the server restarts. Each old game has a small **Delete** link (e.g. for test runs): it removes the game

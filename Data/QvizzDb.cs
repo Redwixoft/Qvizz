@@ -42,6 +42,7 @@ public sealed class PlayerEntity
     public Guid GameId { get; set; }
     public string Nickname { get; set; } = "";
     public int Seat { get; set; }
+    public string? Department { get; set; }
     public int AvatarVersion { get; set; }
     public int Score { get; set; }
     public int Rank { get; set; }
@@ -115,6 +116,7 @@ public sealed class QvizzDb(DbContextOptions<QvizzDb> options) : DbContext(optio
         {
             e.ToTable("players");
             e.Property(p => p.Nickname).HasMaxLength(40);
+            e.Property(p => p.Department).HasMaxLength(80);
             e.HasIndex(p => p.GameId);
             e.HasOne<GameEntity>().WithMany().HasForeignKey(p => p.GameId).OnDelete(DeleteBehavior.Cascade);
         });

@@ -9,12 +9,20 @@
   let drawing = false;     // local "draw your face" screen
   let renderedKey = null;
   let grouping = null;     // { qi, order: [...], selected }
+  let picking = false;     // local "which department are you from?" screen
+  let departments = [];    // from the quiz settings (empty when switched off)
+  const ASKED_KEY = 'qvizz.departmentAsked';   // player id that has already seen the department question
+  fetch('/look.json').then(r => r.json()).then(l => { departments = l.departments || []; }).catch(() => {});
 
   // ================= rendering =================
   conn.on('playerState', s => {
     state = s;
-    if (s.phase !== 'Lobby') drawing = false;
-    else if (!s.me.avatarUrl && (renderedKey === null || renderedKey === 'join')) drawing = true; // just joined: draw a face
+    if (s.phase !== 'Lobby') { drawing = false; picking = false; }
+    else if (renderedKey === null || renderedKey === 'join') {
+      // just joined: first the (optional) department, then draw a face
+      if (departments.length && !s.me.department && localStorage.getItem(ASKED_KEY) !== s.me.id) picking = true;
+      if (!s.me.avatarUrl) drawing = true;
+    }
     render();
     Qvizz.fitNames(app);   // names are never cut off
     syncPause(s);
@@ -52,9 +60,9 @@
     if (!s) return;
     // During a question the screen is built once; later pushes only refresh the "saved" status,
     // so typing / arranging is never interrupted.
-    const key = drawing ? 'draw'
+    const key = picking ? 'dept' : drawing ? 'draw'
       : s.phase === 'Question' ? `Question:${s.questionIndex}`
-      : `${s.phase}:${s.questionIndex}:${s.me.avatarUrl}:${s.playerCount}`;
+      : `${s.phase}:${s.questionIndex}:${s.me.avatarUrl}:${s.playerCount}:${s.me.department || ''}`;
     if (key === renderedKey) {
       if (s.phase === 'Question') updateQuestion(s);
       return;
@@ -62,6 +70,7 @@
     renderedKey = key;
     countdown.stop();
 
+    if (picking) return showDepartmentPick();
     if (drawing) return showDraw();
     switch (s.phase) {
       case 'Lobby': return showLobby(s);
@@ -71,6 +80,7 @@
       case 'Reveal':
       case 'Leaderboard': return showResult(s);
       case 'Awards': return showAwards(s);
+      case 'Departments': return showDepartmentResults(s);
       case 'Finished': return showFinished(s);
     }
   }
@@ -109,9 +119,50 @@
         ${face(s.me, 'pawn')}
         <h2 class="on-board" style="font-size:40px">${esc(s.me.nickname)}</h2>
         <p class="soft">You're in. Keep an eye on the big screen; the game starts any moment.</p>
+        ${departments.length ? `<p class="dept-line">${s.me.department ? `<i style="background:${esc(s.me.departmentColor)}"></i>${esc(s.me.department)}` : 'No department'}</p>` : ''}
         <button class="btn light plastic" id="redraw" type="button">${s.me.avatarUrl ? 'Redraw my face' : 'Draw my face'}</button>
+        ${departments.length ? `<button class="btn light plastic" id="changeDept" type="button">${s.me.department ? 'Change department' : 'Pick my department'}</button>` : ''}
       </div>`;
     $('#redraw').onclick = () => { drawing = true; render(); };
+    const cd = $('#changeDept'); if (cd) cd.onclick = () => { picking = true; render(); };
+  }
+
+  // ---------- department (optional) ----------
+  function showDepartmentPick() {
+    const mine = state?.me.department;
+    app.innerHTML = `
+      <h2 class="on-board" style="font-size:28px;text-align:center;margin-top:4px">Which department are you from?</h2>
+      <p class="soft" style="text-align:center">Optional. Your face gets your department's colour, and the best departments get their own podium at the end.</p>
+      <div class="dept-pick">${departments.map(d => `
+        <button type="button" class="dept-opt ${mine === d.name ? 'on' : ''}" data-dept="${esc(d.name)}" style="--dc:${esc(d.color)}">
+          <i aria-hidden="true"></i><span><b>${esc(d.name)}</b>${d.teams ? `<small>${esc(d.teams)}</small>` : ''}</span>
+        </button>`).join('')}</div>
+      <button type="button" class="btn light plastic" id="deptSkip">${mine ? 'Keep it as it is' : 'Skip'}</button>`;
+    const done = () => {
+      picking = false;
+      if (state) localStorage.setItem(ASKED_KEY, state.me.id);
+      render();
+    };
+    app.querySelectorAll('.dept-opt').forEach(b => b.onclick = async () => {
+      app.querySelectorAll('.dept-opt').forEach(x => x.classList.toggle('on', x === b));
+      await send('SetDepartment', b.dataset.dept);
+      done();
+    });
+    $('#deptSkip').onclick = done;
+  }
+
+  // The department podium is on the big screen; the phone lists every department, the player's own highlighted.
+  function showDepartmentResults(s) {
+    const list = s.departmentResults || [];
+    app.innerHTML = `
+      <div class="center">
+        <h2 class="on-board" style="font-size:34px">Top departments</h2>
+        <p class="soft">Average points per player${s.me.department ? '' : '. You didn\'t pick a department this time.'}</p>
+        <section class="recap standings-list dept-results"><ol>${list.map(d => `
+          <li class="${d.name === s.me.department ? 'me-row' : ''}"><b class="rk num">${d.rank}</b><i class="dot" style="background:${esc(d.color)}"></i>
+            <span class="nm">${esc(d.name)}<small>${d.players} player${d.players === 1 ? '' : 's'}</small></span><b class="num sc">${d.average.toFixed(2)}</b></li>`).join('')}</ol></section>
+      </div>
+      ${meChip(s)}`;
   }
 
   // ---------- face drawing ----------
@@ -228,7 +279,7 @@
     } else {
       body = `<form class="panel" id="numForm">
           <label for="num">Your guess</label>
-          <div class="field"><input id="num" inputmode="decimal" autocomplete="off" enterkeyhint="done">${q.unit ? `<span>${esc(q.unit)}</span>` : ''}</div>
+          <div class="field"><input id="num" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="16">${q.unit ? `<span>${esc(q.unit)}</span>` : ''}</div>
           <div class="saved" id="savedNote" hidden>Saved</div>
         </form>`;
     }
@@ -250,8 +301,9 @@
         clearTimeout(debounce);
         const raw = input.value.trim().replace(/\s/g, '').replace(',', '.');
         const v = raw === '' ? null : parseFloat(raw);
-        if (v === null || Number.isFinite(v)) send('AnswerNumber', v);
-        else $('#answerStatus').textContent = 'Numbers only, please.';
+        if (v !== null && !Number.isFinite(v)) { $('#answerStatus').textContent = 'Numbers only, please.'; return; }
+        if (v !== null && Math.abs(v) > 999999999999) { $('#answerStatus').textContent = 'That number is too big. Keep it under 1 000 000 000 000.'; return; }
+        send('AnswerNumber', v);
       };
       input.oninput = () => { clearTimeout(debounce); debounce = setTimeout(save, 300); };
       $('#numForm').onsubmit = e => { e.preventDefault(); save(); input.blur(); };
@@ -476,6 +528,16 @@
     </section>`;
   }
 
+  // Everyone's final place, with this player highlighted.
+  function finalStandings(s) {
+    if (!s.finalStandings?.length) return '';
+    return `<section class="recap standings-list" aria-label="Final standings">
+      <h3>Final standings</h3>
+      <ol>${s.finalStandings.map(p => `
+        <li class="${p.id === s.me.id ? 'me-row' : ''}"><b class="rk num">${p.rank}</b>${face(p)}<span class="nm">${esc(p.nickname)}</span><b class="num sc">${fmt(p.score)}</b></li>`).join('')}</ol>
+    </section>`;
+  }
+
   function showFinished(s) {
     const rank = s.me.rank;
     const fills = ['#ffd36b', '#eef1f6', '#e9a56c'];
@@ -489,6 +551,7 @@
         ${face(s.me, 'pawn')}
         <p class="soft">${rank === 1 ? 'Champion of the table. Take a bow!' : podium ? 'On the podium. What a game!' : 'Thanks for playing. Rematch next time?'}</p>
         ${myAwards(s)}
+        ${finalStandings(s)}
         ${recap(s)}
       </div>`;
   }

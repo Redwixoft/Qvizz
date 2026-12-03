@@ -52,7 +52,8 @@
       case 'Question': return s.paused ? { act: 'Resume', label: 'Resume' } : { act: 'Pause', label: 'Pause', cls: 'light' };
       case 'Reveal': return { act: 'Next', label: last ? 'Final results' : 'Show standings' };
       case 'Leaderboard': return { act: 'Next', label: 'Next question' };
-      case 'Awards': return { act: 'Next', label: 'Final podium' };
+      case 'Awards': return { act: 'Next', label: s.departmentPodium ? 'Department podium' : 'Final podium' };
+      case 'Departments': return { act: 'Next', label: 'Final podium' };
       case 'Finished': return { act: 'NewGame', label: 'New game', confirm: 'Start a new game? This one is saved in the archive and everyone joins again.' };
     }
   }
@@ -67,6 +68,7 @@
       Reveal: `${q} · answer shown`,
       Leaderboard: `Standings after question ${s.questionIndex + 1}`,
       Awards: 'Awards',
+      Departments: 'Department podium',
       Finished: 'Game over · podium'
     }[s.phase];
   }
@@ -85,6 +87,7 @@
     if (s.phase === 'Leaderboard' || s.phase === 'Finished') {
       return `<ol class="top">${s.leaderboard.slice(0, 3).map(p => `<li>${face(p)}<span>${esc(p.nickname)}${p.streak >= 3 ? ' <span class="fire">🔥</span>' : ''}</span><b class="num">${fmt(p.score)}</b></li>`).join('')}</ol>`;
     }
+    if (s.phase === 'Departments') return `<ol class="top">${(s.departmentResults || []).slice(0, 3).map(d => `<li><span class="dept-dot" style="background:${esc(d.color)}"></span><span>${esc(d.name)}</span><b class="num">${d.average.toFixed(2)}</b></li>`).join('')}</ol>`;
     if (s.phase === 'Awards') return `<p class="sub">${s.awards.length} award${s.awards.length === 1 ? '' : 's'} on the big screen</p>`;
     return `<p class="sub">Players are joining. Start when everyone is in.</p>`;
   }

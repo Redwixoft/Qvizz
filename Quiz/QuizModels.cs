@@ -22,6 +22,27 @@ public sealed class QuizItem
     public string? Image { get; set; }
 }
 
+/// <summary>A department players can say they belong to. Their face ring takes its colour.</summary>
+public sealed class Department
+{
+    public string Name { get; set; } = "";
+    /// <summary>Which teams and functions it includes, shown under the name when players pick.</summary>
+    public string? Teams { get; set; }
+    /// <summary>CSS colour, e.g. "#0f78b5".</summary>
+    public string Color { get; set; } = "#5b6478";
+}
+
+/// <summary>
+/// Optional departments: after their nickname, players may pick one; faces are ringed in its colour, and before the
+/// final podium the top 3 departments by average points get their own podium (when at least 3 have players).
+/// "enabled": false switches all of it off.
+/// </summary>
+public sealed class DepartmentSettings
+{
+    public bool Enabled { get; set; } = true;
+    public List<Department> List { get; set; } = [];
+}
+
 public sealed class GroupPair
 {
     public QuizItem Left { get; set; } = new();
@@ -47,6 +68,9 @@ public sealed class Question
 
     /// <summary>MultipleChoice: optional picture for each option (same order as options), e.g. a colleague's face.</summary>
     public List<string?> OptionImages { get; set; } = [];
+
+    /// <summary>MultipleChoice with picture-only answers: a name for each picture, shown once the answer is revealed.</summary>
+    public List<string> OptionNames { get; set; } = [];
 
     // MultipleChoice: 0..3. TrueFalse: use CorrectBool.
     public int? CorrectIndex { get; set; }
@@ -79,7 +103,8 @@ public sealed class Question
     {
         if (i < 0 || i >= EffectiveOptions.Count) return "?";
         var letter = (char)('A' + i);
-        return string.IsNullOrWhiteSpace(EffectiveOptions[i]) ? $"{letter} (picture)" : $"{letter}: {EffectiveOptions[i]}";
+        if (!string.IsNullOrWhiteSpace(EffectiveOptions[i])) return $"{letter}: {EffectiveOptions[i]}";
+        return i < OptionNames.Count && !string.IsNullOrWhiteSpace(OptionNames[i]) ? $"{letter}: {OptionNames[i]}" : $"{letter} (picture)";
     }
 
     [JsonIgnore]
@@ -101,6 +126,12 @@ public sealed class QuizDefinition
     /// <summary>Christmas look on the big screen and phones: snow, Santa hats, garland, gifts, holiday ticker.</summary>
     public bool Festive { get; set; }
 
+    public DepartmentSettings? Departments { get; set; }
+
+    /// <summary>The departments players can pick from, or none when switched off.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Department> ActiveDepartments => Departments is { Enabled: true } d ? d.List : [];
+
     public static QuizDefinition Load(string path)
     {
         var json = File.ReadAllText(path);
@@ -116,6 +147,13 @@ public sealed class QuizDefinition
 
     private void Validate()
     {
+        if (Departments?.List is { } depts)
+        {
+            if (depts.Any(d => string.IsNullOrWhiteSpace(d.Name))) throw new InvalidOperationException("Every department needs a name");
+            if (depts.Select(d => d.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != depts.Count)
+                throw new InvalidOperationException("Department names must be unique");
+            foreach (var d in depts) d.Name = d.Name.Trim();
+        }
         for (var i = 0; i < Questions.Count; i++)
         {
             var q = Questions[i];
@@ -126,6 +164,7 @@ public sealed class QuizDefinition
                     if (q.Options.Count != 4) throw new InvalidOperationException($"{where}: needs exactly 4 options");
                     if (q.CorrectIndex is not (>= 0 and <= 3)) throw new InvalidOperationException($"{where}: correctIndex must be 0-3");
                     if (q.OptionImages.Count is not (0 or 4)) throw new InvalidOperationException($"{where}: optionImages needs 4 pictures (or none)");
+                    if (q.OptionNames.Count is not (0 or 4)) throw new InvalidOperationException($"{where}: optionNames needs 4 names (or none)");
                     break;
                 case QuestionType.TrueFalse:
                     if (q.CorrectBool is null) throw new InvalidOperationException($"{where}: correctBool is required");

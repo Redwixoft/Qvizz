@@ -53,7 +53,7 @@ public static class Awards
                 var ranks = p.History.Values.OrderBy(r => r.QuestionIndex).Select(r => r.RankAfter).ToList();
                 return ranks.Count < 2 ? double.NaN : ranks.Take(ranks.Count - 1).Max() - p.Rank;
             }, 2,
-            (p, v) => $"from #{p.Rank + (int)v} to #{p.Rank}");
+            (p, v) => $"climbed {(int)v} place{((int)v == 1 ? "" : "s")}: from #{p.Rank + (int)v} to #{p.Rank}");
 
         // 3. Closest guesser: smallest average error on the closest-number questions.
         //    Only when the quiz has at least 3 of them, so one lucky guess doesn't make a winner.

@@ -142,7 +142,7 @@ public sealed partial class GameService
                 Id = row.Id, Nickname = row.Nickname, Seat = row.Seat, JoinedAt = row.JoinedAt,
                 Score = row.Score, Rank = row.Rank, PrevRank = row.PrevRank, LastGain = row.LastGain, Streak = row.Streak,
                 Boost = row.Boost, BoostRivalId = row.BoostRivalId, AvatarVersion = row.AvatarVersion,
-                AvatarPng = avatars.TryGetValue(row.Id, out var av) ? av.Png : null
+                AvatarPng = avatars.TryGetValue(row.Id, out var av) ? av.Png : null, Department = row.Department
             };
             foreach (var a in answers.Where(a => a.PlayerId == row.Id))
             {
@@ -201,7 +201,7 @@ public sealed partial class GameService
 
     private void SavePlayer(PlayerState p, DateTimeOffset? kickedAt = null) => _db.Save(new PlayerEntity
     {
-        Id = p.Id, GameId = _gameId, Nickname = p.Nickname, Seat = p.Seat, AvatarVersion = p.AvatarVersion,
+        Id = p.Id, GameId = _gameId, Nickname = p.Nickname, Seat = p.Seat, Department = p.Department, AvatarVersion = p.AvatarVersion,
         Score = p.Score, Rank = p.Rank, PrevRank = p.PrevRank, LastGain = p.LastGain, Streak = p.Streak,
         Boost = p.Boost, BoostRivalId = p.BoostRivalId, JoinedAt = p.JoinedAt, KickedAt = kickedAt
     });
@@ -325,10 +325,15 @@ public sealed partial class GameService
                 ? new SubmittedAnswer { Grouping = order }
                 : null);
 
+    /// <summary>Largest guess accepted (either sign), so nobody can type 684684131436434134314354135413.</summary>
+    public const double MaxGuess = 999_999_999_999;
+
     /// <summary>A null number clears the guess (the player emptied the input).</summary>
     public Task<string?> AnswerNumberAsync(string connectionId, double? number) =>
         number is null
             ? ClearAnswerAsync(connectionId, QuestionType.ClosestNumber)
+            : Math.Abs(number.Value) > MaxGuess
+            ? Task.FromResult<string?>("That number is too big. Keep it under 1 000 000 000 000.")
             : SubmitAsync(connectionId, q =>
                 q.Type == QuestionType.ClosestNumber && double.IsFinite(number.Value)
                     ? new SubmittedAnswer { Number = number }
@@ -524,9 +529,14 @@ public sealed partial class GameService
                 case Phase.Reveal when _questionIndex >= Quiz.Questions.Count - 1:
                     _awards = Awards.Compute(_players.Values, Quiz);
                     if (_awards.Count > 0) EnterPhase(Phase.Awards, TimeSpan.Zero);
+                    else if (DepartmentPodium) EnterPhase(Phase.Departments, TimeSpan.Zero);
                     else Finish();
                     break;
+                case Phase.Awards when DepartmentPodium:
+                    EnterPhase(Phase.Departments, TimeSpan.Zero);
+                    break;
                 case Phase.Awards:
+                case Phase.Departments:
                     Finish();
                     break;
                 case Phase.Reveal:
@@ -814,7 +824,8 @@ public sealed partial class GameService
             q.Type == QuestionType.Grouping ? q.Pairs : [],
             q.Type == QuestionType.Ordering ? q.Items : [], placedRight,
             firstCorrect, correctPlayers, answered.Count,
-            Blank(q.Explanation), Blank(q.ExplanationImage));
+            Blank(q.Explanation), Blank(q.ExplanationImage),
+            q.OptionNames.Count == q.EffectiveOptions.Count ? q.OptionNames : null);
 
         EnterPhase(Phase.Reveal, TimeSpan.Zero);
 
@@ -868,7 +879,8 @@ public sealed partial class GameService
             _questionIndex >= 0 && p.History.TryGetValue(_questionIndex, out var rec) ? rec.Bonus : 0,
             _questionIndex >= 0 && p.History.TryGetValue(_questionIndex, out var rec2) ? rec2.StreakBonus : 0,
             p.Streak,
-            p.Seat, p.Connected, p.CurrentAnswer is not null);
+            p.Seat, p.Connected, p.CurrentAnswer is not null,
+            DepartmentOf(p)?.Name, DepartmentOf(p)?.Color);
 
     private PublicQuestion? BuildPublicQuestion()
     {
@@ -901,11 +913,13 @@ public sealed partial class GameService
             BuildPublicQuestion(),
             _players.Values.Count(p => p.CurrentAnswer is not null),
             _phase == Phase.Reveal ? _reveal : null,
-            showBoard ? ordered.Take(5).Select(Summary).ToList() : [],
+            showBoard ? ordered.Take(10).Select(Summary).ToList() : [],
             _phase == Phase.Awards ? AwardViews() : [],
             string.IsNullOrWhiteSpace(_options.PublicUrl) ? null : _options.PublicUrl,
             _pausedRemaining is not null,
-            _db.Enabled);
+            _db.Enabled,
+            _phase == Phase.Departments ? DepartmentResults() : null,
+            DepartmentPodium);
     }
 
     private PlayerView BuildPlayerView(PlayerState p)
@@ -937,7 +951,9 @@ public sealed partial class GameService
             showResult ? rival : null,
             _phase is Phase.Awards or Phase.Finished ? AwardViews().Where(a => a.Winner.Id == p.Id).ToList() : [],
             _pausedRemaining is not null,
-            _phase == Phase.Finished ? Recap(p) : []);
+            _phase == Phase.Finished ? Recap(p) : [],
+            _phase == Phase.Finished ? Ordered().Select(Summary).ToList() : null,
+            _phase == Phase.Departments ? DepartmentResults() : null);
     }
 
     /// <summary>The player's answers next to the right ones, for the final phone screen.</summary>

@@ -54,6 +54,8 @@ public sealed class GameHub(GameService game, IConfiguration config) : Hub
 
     public Task<bool> Rejoin(Guid playerId) => game.RejoinAsync(Context.ConnectionId, playerId);
     public Task<string?> SetAvatar(string dataUrl) => game.SetAvatarAsync(Context.ConnectionId, dataUrl);
+    /// <summary>Optional: the player's department (a name from the quiz settings); null or empty clears it.</summary>
+    public Task<string?> SetDepartment(string? department) => game.SetDepartmentAsync(Context.ConnectionId, department);
     public Task<string?> AnswerChoice(int choice) => game.AnswerChoiceAsync(Context.ConnectionId, choice);
     public Task<string?> AnswerGrouping(int[] order) => game.AnswerGroupingAsync(Context.ConnectionId, order);
     public Task<string?> AnswerNumber(double? number) => game.AnswerNumberAsync(Context.ConnectionId, number);

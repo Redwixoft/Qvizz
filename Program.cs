@@ -36,6 +36,18 @@ else
 }
 await app.Services.GetRequiredService<GameService>().InitializeAsync();
 
+// Pages (HTML) are always re-checked with the server, so after a deploy every browser picks up the new script and
+// style versions (the ?v= numbers) instead of an old cached page. Scripts, styles and pictures are cached as usual.
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.OnStarting(() =>
+    {
+        if (ctx.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+            ctx.Response.Headers.CacheControl = "no-cache";
+        return Task.CompletedTask;
+    });
+    await next();
+});
 app.UseStaticFiles();
 
 app.MapGet("/", () => Results.Redirect("/game"));
@@ -43,7 +55,11 @@ app.MapGet("/admin", (IWebHostEnvironment env) => Results.File(Path.Combine(env.
 app.MapGet("/game", (IWebHostEnvironment env) => Results.File(Path.Combine(env.WebRootPath, "game.html"), "text/html"));
 app.MapGet("/host", (IWebHostEnvironment env) => Results.File(Path.Combine(env.WebRootPath, "host.html"), "text/html"));
 // Look switches from quiz.json, read by the presenter and phone pages on load.
-app.MapGet("/look.json", (GameService game) => Results.Json(new { festive = game.Quiz.Festive }));
+app.MapGet("/look.json", (GameService game) => Results.Json(new
+{
+    festive = game.Quiz.Festive,
+    departments = game.Quiz.ActiveDepartments.Select(d => new { d.Name, d.Teams, d.Color })
+}));
 // Browsers ask for /favicon.ico on their own; answer with the PNG version of the icon.
 app.MapGet("/favicon.ico", (IWebHostEnvironment env) => Results.File(Path.Combine(env.WebRootPath, "favicon-32.png"), "image/png"));
 app.MapGet("/avatar/{id:guid}", async (Guid id, GameService game) =>

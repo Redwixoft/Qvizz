@@ -2,10 +2,25 @@
 // Types: MultipleChoice, TrueFalse, Grouping, ClosestNumber, Ordering
 // Images are paths under wwwroot, e.g. "/images/my-photo.jpg".
 {
-  "name": "BTCS Slovakia Christmas Party",
+  "name": "BTCS XMAS QUIZ",
   // Christmas look: snow (with the odd bitcoin), Santa hats, garland, gifts, holiday ticker in the lobby.
   // Set to false to switch it all off.
   "festive": true,
+  // Departments: after their nickname, players may pick one (optional). Their face gets the department colour, and
+  // before the final podium the top 3 departments by AVERAGE points get a podium of their own (only when at least
+  // 3 departments have players). Set "enabled" to false to switch all of it off.
+  "departments": {
+    "enabled": true,
+    "list": [
+      { "name": "Group", "teams": "Teams/functions", "color": "#5b6478" },
+      { "name": "Client & Commercial", "teams": "Client Management / Sales, Marketing, Product & Digital Channels", "color": "#e0457b" },
+      { "name": "Markets & Research", "teams": "Trading & Brokerage, Market Data, Research", "color": "#0aa3a3" },
+      { "name": "Operations & Client Service", "teams": "Business Operations, Support", "color": "#ff7a1a" },
+      { "name": "Risk, Compliance & Legal", "teams": "Risk Management / Risk Control, Compliance, Legal", "color": "#864cbf" },
+      { "name": "Technology, Data & AI", "teams": "Technology & Engineering, AI platform, DWH & Infrastructure", "color": "#0f78b5" },
+      { "name": "Corporate Services", "teams": "Finance, Treasury, HR", "color": "#23843a" }
+    ]
+  },
   "questions": [
     {
       "type": "MultipleChoice",
@@ -60,13 +75,13 @@
         { "left": { "image": "/images/btcs-christmas-quiz/geovanna.png",  "text": "Geovanna" },  "right": { "text": "Ecuador" } },
         { "left": { "image": "/images/btcs-christmas-quiz/anna.png",      "text": "Anna" },      "right": { "text": "Ukraine" } },
         { "left": { "image": "/images/btcs-christmas-quiz/michaela.jpg",  "text": "Michaela" },  "right": { "text": "Czech Republic" } },
-        { "left": { "image": "/images/btcs-christmas-quiz/magdalena.jpg", "text": "Magdalena" }, "right": { "text": "Bulgaria" } },
         { "left": { "image": "/images/btcs-christmas-quiz/kristinab.jpg", "text": "Kristína" },  "right": { "text": "Slovakia" } }
       ]
     },
     {
       "type": "MultipleChoice",
       "text": "Why is Christmas Island called Christmas Island?",
+      "explanation": "Christmas Island, located in the Indian Ocean, got its name because English explorer Captain William Mynors arrived at and named the island on Christmas Day (December 25), 1643.",
       "image": "/images/btcs-christmas-quiz/island.jpg",
       "options": ["It was discovered on Christmas Day", "Its shape resembles a Christmas tree", "Santa's summer home is there", "Red crabs look like tree ornaments"],
       "correctIndex": 0
@@ -77,6 +92,8 @@
       // picture-only answers: no names, so the faces are the answer
       "options": ["", "", "", ""],
       "optionImages": ["/images/btcs-christmas-quiz/pavol.jpg", "/images/btcs-christmas-quiz/martinm.jpg", "/images/btcs-christmas-quiz/lukas.jpg", "/images/btcs-christmas-quiz/roman.jpg"],
+      // shown with the faces once the answer is revealed
+      "optionNames": ["Pavol", "Martin", "Lukáš", "Roman"],
       "correctIndex": 1
     },
 	{
@@ -95,6 +112,15 @@
     },
     {
       "type": "MultipleChoice",
+      "text": "What unusual thing is part of Christmas in Catalonia, Spain?",
+      "image": "/images/btcs-christmas-quiz/nativity.jpg",
+      "options": ["A headless bird", "A palm tree that grows sangria", "A flying pumpkin", "A pooping wooden log"],
+      "correctIndex": 3,
+      "explanation": "Caga Tió is a Catalan Christmas tradition featuring a smiley-faced log that children keep warm under a blanket and \"feed\" scraps like orange peels and bread crusts throughout December. On Christmas, kids sing and beat the log with sticks so it \"poops\" out candies and small gifts.",
+      "explanationImage": "/images/btcs-christmas-quiz/cagatio.jpg"
+    },
+    {
+      "type": "MultipleChoice",
       "text": "Which sport does our CEO Michal Štípek do?",
       "image": "/images/btcs-christmas-quiz/michal.jpg",
       "options": ["Basketball", "Pétanque", "Ski jumping", "MMA fighting"],
@@ -104,8 +130,8 @@
       "type": "ClosestNumber",
       "text": "How many kilograms of fruit have we eaten since we moved into the offices in Jurkovičova tepláreň?",
       "image": "/images/btcs-christmas-quiz/fruits.jpg",
-      // TODO: 25 is only a placeholder - the real amount is still to be provided.
-      "correctNumber": 25,
+      // 37 weekly orders of 7 kg (every Monday from 23 March to 30 November 2026)
+      "correctNumber": 259,
       "unit": "kg"
     },
     {
@@ -118,8 +144,8 @@
     {
       "type": "MultipleChoice",
       "text": "Which one is the real Bitcoin Suisse logo?",
-      "image": "/images/btcs-christmas-quiz/logo.jpg",
-      "options": ["Logo A", "Logo B", "Logo C", "Logo D"],
+      "options": ["", "", "", ""],
+      "optionImages": ["/images/btcs-christmas-quiz/logoA.jpg", "/images/btcs-christmas-quiz/logoB.jpg", "/images/btcs-christmas-quiz/logoC.jpg", "/images/btcs-christmas-quiz/logoD.jpg"],
       "correctIndex": 2
     },
     {
@@ -157,6 +183,13 @@
       "options": ["Martin", "Andrej", "Katka", "Boris"],
       "optionImages": ["/images/btcs-christmas-quiz/martin.jpg", "/images/btcs-christmas-quiz/andrej.png", "/images/btcs-christmas-quiz/katka.png", "/images/btcs-christmas-quiz/boris.jpg"],
       "correctIndex": 0
+    },
+    {
+      "type": "MultipleChoice",
+      "text": "What did Pope Francis call the real holy water?",
+      "image": "/images/btcs-christmas-quiz/pope.jpg",
+      "options": ["Tequila", "Whiskey", "Kofola", "Coca-Cola"],
+      "correctIndex": 1
     },
     {
       "type": "Grouping",

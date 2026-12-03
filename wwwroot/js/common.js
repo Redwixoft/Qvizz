@@ -2,9 +2,10 @@
 const Qvizz = (() => {
   const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-  // Each player keeps one pawn colour everywhere, picked by join order.
+  // Each player keeps one pawn colour everywhere, picked by join order, unless they picked a department:
+  // then their face is ringed in the department's colour.
   const PLAYER_COLOURS = ['#d93a28', '#23843a', '#0f78b5', '#f2b705', '#864cbf', '#0aa3a3', '#e86fa6', '#7a4a1d', '#3a3a3a', '#ff8c1a'];
-  const colourOf = p => PLAYER_COLOURS[((p?.seat || 1) - 1) % PLAYER_COLOURS.length];
+  const colourOf = p => p?.departmentColor || PLAYER_COLOURS[((p?.seat || 1) - 1) % PLAYER_COLOURS.length];
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

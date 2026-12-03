@@ -19,4 +19,11 @@
     <Content Update="Quiz/quiz.json" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- tools/ holds separate projects (the bot load tester); keep them out of the web app build. -->
+  <ItemGroup>
+    <Compile Remove="tools/**" />
+    <Content Remove="tools/**" />
+    <None Remove="tools/**" />
+  </ItemGroup>
+
 </Project>

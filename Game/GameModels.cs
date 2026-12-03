@@ -12,7 +12,9 @@ public enum Phase
     Awards,
     Finished,
     /// <summary>First part of each question: only the question (and picture) are shown, answers come after.</summary>
-    Reading
+    Reading,
+    /// <summary>After the awards, before the final podium: the top departments by average points.</summary>
+    Departments
 }
 
 /// <summary>A player's current (still changeable) answer to the running question.</summary>
@@ -69,6 +71,8 @@ public sealed class PlayerState
     public int Streak { get; set; }
     /// <summary>1-based join order; also picks the player's colour.</summary>
     public int Seat { get; init; }
+    /// <summary>The department the player picked (a name from the quiz settings), or null.</summary>
+    public string? Department { get; set; }
     public DateTimeOffset JoinedAt { get; init; }
     public string? ConnectionId { get; set; }
 
@@ -86,7 +90,10 @@ public sealed class PlayerState
 
 public sealed record PlayerSummary(
     Guid Id, string Nickname, string? AvatarUrl, int Score, int Rank, int PrevRank, int Gain, int Bonus, int StreakBonus, int Streak, int Seat,
-    bool Connected, bool Answered);
+    bool Connected, bool Answered, string? Department = null, string? DepartmentColor = null);
+
+/// <summary>A department's result: average points of its players (so big departments don't win just by size).</summary>
+public sealed record DepartmentResult(string Name, string Color, string? Teams, int Players, double Average, int Rank);
 
 public sealed record PublicQuestion(
     QuestionType Type,
@@ -120,7 +127,9 @@ public sealed record RevealInfo(
     int AnsweredPlayers,
     /// <summary>The question's optional explanation, shown with the correct answer on the big screen only.</summary>
     string? Explanation = null,
-    string? ExplanationImage = null);
+    string? ExplanationImage = null,
+    /// <summary>Picture-only answers: the name for each picture, now that the answer is out.</summary>
+    IReadOnlyList<string>? OptionNames = null);
 
 /// <summary>An end-of-game award, e.g. "Fastest finger".</summary>
 public sealed record Award(string Key, string Title, string Blurb, Guid WinnerId, string Stat);
@@ -143,7 +152,11 @@ public sealed record AdminView(
     IReadOnlyList<AwardView> Awards,
     string? JoinUrl,
     bool Paused,
-    bool Persistent);
+    bool Persistent,
+    /// <summary>Department ranking, during the department podium.</summary>
+    IReadOnlyList<DepartmentResult>? DepartmentResults = null,
+    /// <summary>Whether the department podium comes before the final podium (enough departments have players).</summary>
+    bool DepartmentPodium = false);
 
 public sealed record PlayerView(
     Phase Phase,
@@ -164,7 +177,10 @@ public sealed record PlayerView(
     PlayerSummary? BoostRival,
     IReadOnlyList<AwardView> MyAwards,
     bool Paused,
-    IReadOnlyList<RecapItem> Recap);
+    IReadOnlyList<RecapItem> Recap,
+    /// <summary>Everyone's final place, for the phones when the game is over.</summary>
+    IReadOnlyList<PlayerSummary>? FinalStandings = null,
+    IReadOnlyList<DepartmentResult>? DepartmentResults = null);
 
 /// <summary>One line of a player's end-of-game recap: their answer next to the right one.</summary>
 public sealed record RecapItem(int Number, string Question, string YourAnswer, string? CorrectAnswer, int Points, bool Correct, bool Answered);

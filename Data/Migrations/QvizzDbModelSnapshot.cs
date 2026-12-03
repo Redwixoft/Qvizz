@@ -193,6 +193,10 @@ namespace Qvizz.Data.Migrations
                     b.Property<Guid?>("BoostRivalId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Department")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<Guid>("GameId")
                         .HasColumnType("uuid");
 

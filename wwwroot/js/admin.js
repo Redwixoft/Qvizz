@@ -114,6 +114,7 @@
       case 'Reveal': revealScreen(s); break;
       case 'Leaderboard': stage.innerHTML = Festive.stage('standings') + standings(s); break;
       case 'Awards': stage.innerHTML = awards(s); break;
+      case 'Departments': stage.innerHTML = Festive.stage('podium') + departmentPodium(s); break;
       case 'Finished': stage.innerHTML = Festive.stage('podium') + podium(s); break;
     }
     fitNames();
@@ -336,7 +337,7 @@
           ? `<span class="who">${r.firstCorrect.map(p => face(p)).join('')}${r.correctPlayers > r.firstCorrect.length ? `<em>+${r.correctPlayers - r.firstCorrect.length}</em>` : ''}</span>` : '';
         const tokColour = getComputedStyle(document.documentElement).getPropertyValue(q.type === 'TrueFalse' ? (i ? '--red' : '--blue') : ['--red', '--green', '--blue', '--ink'][i]);
         return `<div class="row ${optClass(q.type, i)} plastic ${win ? 'win' : 'out'}" data-v="${(r.optionCounts[i] / total) * 100}">
-          <b class="tok">${win ? ICON.check(tokColour.trim()) : LETTERS[i]}</b>${optPic(q, i)}<span class="txt">${esc(o)}</span>
+          <b class="tok">${win ? ICON.check(tokColour.trim()) : LETTERS[i]}</b>${optPic(q, i)}<span class="txt">${esc(o || r.optionNames?.[i] || '')}</span>
           <span class="chips">${faces}<b>${r.optionCounts[i]}</b></span><i class="vol"></i></div>`;
       }).join('');
       body = `<div class="${q.type === 'TrueFalse' ? 'tf' : 'book'} ${picClass(q)}">${rows}</div>`;
@@ -372,7 +373,7 @@
   };
   const offTag = (guess, correct) => {
     const d = offBy(guess, correct);
-    return `<i class="off ${d === 0 ? 'exact' : ''}">${d === 0 ? 'spot on' : `<tt>${fmt(Math.abs(d))}</tt> ${d > 0 ? 'over' : 'under'}`}</i>`;
+    return `<i class="off ${d === 0 ? 'exact' : ''}">(${d === 0 ? 'spot on' : `<tt>${fmt(Math.abs(d))}</tt> ${d > 0 ? 'over' : 'under'}`})</i>`;
   };
 
   function numberReveal(q, r) {
@@ -453,7 +454,7 @@
     const played = s.questionIndex + 1, left = s.questionCount - played;
     return `<div class="standings">
       <h1>Standings<span>after Q ${played} / ${s.questionCount}</span></h1>
-      <div class="sheet"><div class="head"><span>Rank</span><span></span><span></span><span>Player</span><span class="r">Answer</span><span class="r">Speed bonus</span><span class="r">Total</span></div>${lines}</div>
+      <div class="sheet ${s.leaderboard.length > 5 ? 'dense' : ''}"><div class="head"><span>Rank</span><span></span><span></span><span>Player</span><span class="r">Answer</span><span class="r">Speed bonus</span><span class="r">Total</span></div>${lines}</div>
       <div class="side">
         ${climber ? `<div class="trade"><h2>Trade of the round</h2><div class="p">${face(climber)}<div><b>${esc(climber.nickname)}</b>
           <small>${climb > 0 ? `climbed ${climb} place${climb === 1 ? '' : 's'} with +${climber.gain}` : `+${climber.gain} this round`}</small></div></div></div>` : ''}
@@ -483,18 +484,36 @@
       : champions.length === 1 ? `${esc(first.nickname)} takes the table!`
       : champions.length === 2 ? `${esc(champions[0].nickname)} and ${esc(champions[1].nickname)} share the table!`
       : `A ${champions.length}-way tie for the table!`;
-    const rest = s.players.slice(3, 7).map(p =>
-      `<span class="pos"><span class="rk">${p.rank}</span>${face(p)}${esc(p.nickname)} <span class="num">${fmt(p.score)}</span></span>`).join('');
+    // places 4-10 under the podium; everyone else behind a small button (the full standings panel)
+    const rest = s.players.slice(3, 10).map(p =>
+      `<span class="pos"><span class="rk">${p.rank}</span>${face(p)}${esc(p.nickname)} <span class="num">${fmt(p.score)}</span></span>`).join('')
+      + (s.players.length > 10 ? `<button type="button" class="pos more" data-hist="open:full">+${s.players.length - 10} more · all players</button>` : '');
     return `<div class="lobby">
       <div class="podium-title">${title}</div>
       <div class="podium">${place(second, 'p2')}${place(first, 'p1')}${place(third, 'p3')}</div>
       <div class="rest">${rest}</div>
-      <div class="end-tools">
-        <button type="button" class="btn light plastic" data-hist="open:full">Full standings</button>
-        <button type="button" class="btn light plastic" data-hist="open:list">Old games</button>
-        <button class="btn light plastic newgame" data-act="NewGame"
-          data-confirm="Start a new game? This one is saved in the archive and everyone joins again.">New game</button>
-      </div>
+    </div>`;
+  }
+
+  // ----- department podium: the top 3 departments by average points per player -----
+  function departmentPodium(s) {
+    const list = s.departmentResults || [];
+    const [first, second, third] = list;
+    const look = { 1: { medal: '#ffd36b', block: '#f2b705', h: 300 }, 2: { medal: '#eef1f6', block: '#c9ced8', h: 220 }, 3: { medal: '#e9a56c', block: '#d08a4e', h: 170 } };
+    const place = (d, cls) => {
+      if (!d) return '';
+      const l = look[Math.min(d.rank, 3)];
+      return `<div class="place ${cls}"><span class="dept-disc" style="--dc:${esc(d.color)}"><b>${d.players}</b><small>player${d.players === 1 ? '' : 's'}</small></span>
+        <span class="nm">${esc(d.name)}</span>
+        <div class="block" style="height:${l.h}px;background:${l.block}">${ICON.medal(l.medal)}<span class="pts">${d.average.toFixed(2)}</span><span class="avg">avg points</span></div></div>`;
+    };
+    const rest = list.slice(3).map(d =>
+      `<span class="pos"><span class="rk">${d.rank}</span><i class="dot" style="background:${esc(d.color)}"></i>${esc(d.name)} <span class="num">${d.average.toFixed(2)}</span></span>`).join('');
+    return `<div class="lobby dept-podium">
+      <div class="podium-title">Top departments<small>Average points per player</small></div>
+      <div class="podium">${place(second, 'p2')}${place(first, 'p1')}${place(third, 'p3')}</div>
+      <div class="rest">${rest}</div>
+      <button class="btn plastic next-podium" data-act="Next">Final podium</button>
     </div>`;
   }
 
@@ -511,7 +530,7 @@
     return `<div class="lobby awards-screen">
       <h1 class="awards-title">And the awards go to…</h1>
       <div class="award-grid ${s.awards.length <= 4 ? 'few' : ''}">${cards}</div>
-      <button class="btn plastic next-podium" data-act="Next">Final podium</button>
+      <button class="btn plastic next-podium" data-act="Next">${s.departmentPodium ? 'Department podium' : 'Final podium'}</button>
     </div>`;
   }
 
