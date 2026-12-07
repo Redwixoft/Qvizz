@@ -104,6 +104,18 @@
     return `<p class="sub">Players are joining. Start when everyone is in.</p>${Qvizz.phoneModeToggle(s.phoneMode)}`;
   }
 
+  // The host's own lines for this moment (quiz.json "host" notes): only ever on this screen.
+  function cue(s) {
+    const c = s.cue;
+    if (!c) return '';
+    const paras = (c.text || '').split(/\n+/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('');
+    const lines = c.lines?.length
+      ? `${c.linesHeading ? `<h4>${esc(c.linesHeading)}</h4>` : ''}<ul>${c.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
+    return `<section class="host-cue" aria-label="Your notes">
+      <h3>${esc(c.heading)}</h3>${paras}${lines}
+    </section>`;
+  }
+
   // No projector: the host reads the answers off this phone instead of the big screen. During the question the
   // options (nothing marked); after it, how everyone voted and the right answer, like the players' phones show.
   function board(s) {
@@ -138,6 +150,7 @@
         <h2>${esc(status(s))}</h2>
         ${detail(s)}
       </section>
+      ${cue(s)}
       ${board(s)}
       <button class="btn plastic big ${p.cls || ''}" data-act="${p.act}" ${p.disabled ? 'disabled' : ''} ${p.confirm ? `data-confirm="${esc(p.confirm)}"` : ''}>${p.label}</button>
       ${s.phase === 'Question' ? `<button class="btn light plastic" data-act="EndQuestion"

@@ -3,6 +3,16 @@
 // Images are paths under wwwroot, e.g. "/images/my-photo.jpg".
 {
   "name": "BTCS XMAS QUIZ",
+  // The host's script, shown on the host remote only (never on the big screen or phones): the intro and
+  // one-liners for the lobby. Each question can also have "host": { "before": "...", "after": "..." }.
+  "host": {
+    "intro": "Good evening, ladies and gentlemen, colleagues, and whoever came for the free drinks. Welcome to the BTCS Xmas Quiz.\nWe have 25 questions. Some about Christmas, some about Bitcoin Suisse, and some about you. Yes, you. Nobody is safe.\nTonight you'll find out who really knows this company.\nPhones out, scan the code, pick a nickname. Keep it office-friendly.",
+    "lobby": [
+      "I see 'Bot 1' has joined. Very suspicious nickname.",
+      "Some of these faces are… bold. I love it. HR will love it less.",
+      "Nickname 'Admin'? Nice try."
+    ]
+  },
   // Christmas look: snow (with the odd bitcoin), Santa hats, garland, gifts, holiday ticker in the lobby.
   // Set to false to switch it all off.
   "festive": true,
@@ -24,6 +34,7 @@
     {
       "type": "MultipleChoice",
       "text": "What day of the week is Christmas Eve this year?",
+      "host": { "before": "Let's start easy. If you get this wrong, please check your calendar app.", "after": "Thursday. So yes, a long weekend for the lucky ones." },
       "image": "/images/btcs-christmas-quiz/christmas_eve.jpg",
       "options": ["Monday", "Saturday", "Thursday", "Friday"],
       "correctIndex": 2
@@ -31,6 +42,7 @@
 	{
       "type": "Grouping",
       "text": "Bitcoin Suisse has branches in these countries. Match each flag with its country.",
+      "host": { "before": "Geography time. If you've ever booked travel through us, this is your moment.", "after": "Bermuda: officially a branch, unofficially everyone's favourite business trip." },
       "pairs": [
         { "left": { "image": "/images/btcs-christmas-quiz/denmark.png" }, "right": { "text": "Denmark" } },
         { "left": { "image": "/images/btcs-christmas-quiz/vietnam.webp" }, "right": { "text": "Vietnam" } },
@@ -42,6 +54,7 @@
     {
       "type": "MultipleChoice",
       "text": "What is the name of the dog in these pictures?",
+      "host": { "before": "This one is for the people who actually read the office chat.", "after": "Bono. More famous than some of us." },
       "image": "/images/btcs-christmas-quiz/dog.jpg",
       "options": ["Bruno", "Jozef", "Dunčo", "Bono"],
       "correctIndex": 3
@@ -49,6 +62,7 @@
     {
       "type": "MultipleChoice",
       "text": "How do you say Christmas in French?",
+      "host": { "before": "Quick breather. Anyone who's been to Geneva should be offended if they miss this.", "after": "Noël. Bonus respect if you said it with a French accent." },
       "image": "/images/btcs-christmas-quiz/noel.jpg",
       "options": ["Cadeau", "Noël", "Bonheur", "Crismaux"],
       "correctIndex": 1
@@ -56,6 +70,7 @@
     {
       "type": "ClosestNumber",
       "text": "How many people work in our Bratislava office (not counting our colleagues from Hungary)?",
+      "host": { "before": "Look around the room before you guess. Counting is allowed.", "after": "43. And yes, our Hungarian colleagues still count in our hearts." },
       "image": "/images/btcs-christmas-quiz/office.jpg",
       "correctNumber": 43,
       "unit": "people"
@@ -63,6 +78,7 @@
     {
       "type": "MultipleChoice",
       "text": "Which coffee brand do we have in our office kitchen?",
+      "host": { "before": "The most important question of the night.", "after": "If you got this wrong, how have you survived the mornings?" },
       "image": "/images/btcs-christmas-quiz/coffee.jpg",
       "options": ["Zlaté zrnko", "Goriffee", "Bitcoffee", "Segafredo"],
       "correctIndex": 0
@@ -70,6 +86,7 @@
     {
       "type": "Grouping",
       "text": "Match each colleague with the country they come from.",
+      "host": { "before": "Time to find out if you know your colleagues, or just their Teams pictures.", "after": "Now you know who to ask for holiday tips." },
       "pairs": [
         { "left": { "image": "/images/btcs-christmas-quiz/geovanna.png",  "text": "Geovanna" },  "right": { "text": "Ecuador" } },
         { "left": { "image": "/images/btcs-christmas-quiz/anna.png",      "text": "Anna" },      "right": { "text": "Ukraine" } },
@@ -80,6 +97,7 @@
     {
       "type": "MultipleChoice",
       "text": "Why is Christmas Island called Christmas Island?",
+      "host": { "before": "A history question. There's an explanation at the end, so even the losers get educated.", "after": "Read out the explanation, then: very creative naming department in 1643." },
       "explanation": "Christmas Island, located in the Indian Ocean, got its name because English explorer Captain William Mynors arrived at and named the island on Christmas Day (December 25), 1643.",
       "image": "/images/btcs-christmas-quiz/island.jpg",
       "options": ["It was discovered on Christmas Day", "Its shape resembles a Christmas tree", "Santa's summer home is there", "Red crabs look like tree ornaments"],
@@ -88,6 +106,7 @@
     {
       "type": "MultipleChoice",
       "text": "Which one of these colleagues is called Martin?",
+      "host": { "before": "Which one is Martin? Hint: not necessarily the one who looks most like a Martin." },
       // picture-only answers: no names, so the faces are the answer
       "options": ["", "", "", ""],
       "optionImages": ["/images/btcs-christmas-quiz/pavol.jpg", "/images/btcs-christmas-quiz/martinm.jpg", "/images/btcs-christmas-quiz/lukas.jpg", "/images/btcs-christmas-quiz/roman.jpg"],
@@ -98,6 +117,7 @@
 	{
       "type": "Ordering",
       "text": "Order these colleagues by how long they have been with the company.",
+      "host": { "before": "Respect your elders. Company elders.", "after": "The one at the top has seen things." },
       "topLabel": "Longest in the company",
       "bottomLabel": "Newest",
       // the right order, longest first (players get them shuffled)
@@ -112,6 +132,7 @@
     {
       "type": "MultipleChoice",
       "text": "What unusual thing is part of Christmas in Catalonia, Spain?",
+      "host": { "before": "This one is real, I promise. Nobody here is creative enough to invent it.", "after": "Let the explanation land, pause… and you thought Secret Santa was weird." },
       "image": "/images/btcs-christmas-quiz/nativity.jpg",
       "options": ["A headless bird", "A palm tree that grows sangria", "A flying pumpkin", "A pooping wooden log"],
       "correctIndex": 3,
@@ -121,6 +142,7 @@
     {
       "type": "MultipleChoice",
       "text": "Which sport does our CEO Michal Štípek do?",
+      "host": { "before": "Choose carefully. He might be in the room.", "after": "MMA. So when he says 'let's take this offline', be careful." },
       "image": "/images/btcs-christmas-quiz/michal.jpg",
       "options": ["Basketball", "Pétanque", "Ski jumping", "MMA fighting"],
       "correctIndex": 3
@@ -128,6 +150,7 @@
     {
       "type": "ClosestNumber",
       "text": "How many kilograms of fruit have we eaten since we moved into the offices in Jurkovičova tepláreň?",
+      "host": { "before": "Pure estimation. Think about how often the fruit basket is empty by 10 am.", "after": "259 kg. That's a lot of apples. Healthy team." },
       "image": "/images/btcs-christmas-quiz/fruits.jpg",
       // 37 weekly orders of 7 kg (every Monday from 23 March to 30 November 2026)
       "correctNumber": 259,
@@ -136,6 +159,7 @@
     {
       "type": "MultipleChoice",
       "text": "In Slovak tradition, Mikuláš rarely walks alone. Who are his two classic companions?",
+      "host": { "before": "Slovak tradition time. Mikuláš never travels alone.", "after": "An angel and a devil. Like every team: one keeps you good, one suggests another round." },
       "image": "/images/btcs-christmas-quiz/nicolaus.jpg",
       "options": ["A reindeer and a snowman", "A polar bear and a bunny", "Seven dwarfs", "An angel and a devil"],
       "correctIndex": 3
@@ -143,6 +167,7 @@
     {
       "type": "MultipleChoice",
       "text": "Which one is the real Bitcoin Suisse logo?",
+      "host": { "before": "Brand team, this is your moment. Everyone else: good luck.", "after": "The brand team can breathe again." },
       "options": ["", "", "", ""],
       "optionImages": ["/images/btcs-christmas-quiz/logoA.jpg", "/images/btcs-christmas-quiz/logoB.jpg", "/images/btcs-christmas-quiz/logoC.jpg", "/images/btcs-christmas-quiz/logoD.jpg"],
       "correctIndex": 2
@@ -150,6 +175,7 @@
     {
       "type": "Grouping",
       "text": "Match each colleague with their position.",
+      "host": { "before": "What does everyone actually do here? Let's find out.", "after": "Julian's job title wins the prize for the longest one." },
       "pairs": [
         { "left": { "image": "/images/btcs-christmas-quiz/jakub.png",   "text": "Jakub" },   "right": { "text": "Senior Developer" } },
         { "left": { "image": "/images/btcs-christmas-quiz/michalp.png", "text": "Michal" },  "right": { "text": "Risk Officer" } },
@@ -161,6 +187,7 @@
     {
       "type": "MultipleChoice",
       "text": "What do people in Japan usually eat for Christmas?",
+      "host": { "before": "Think outside the box. Specifically, a bucket.", "after": "KFC. Marketing wins again." },
       "explanation": "In 1974, a KFC marketing campaign successfully pitched fried chicken as a substitute for hard-to-find Christmas turkey. Japan had no existing holiday traditions, turning it into a lasting nationwide custom.",
       "explanationImage": "/images/btcs-christmas-quiz/kfc-real.jpg",
       "image": "/images/btcs-christmas-quiz/kfc.jpg",
@@ -170,12 +197,14 @@
     {
       "type": "ClosestNumber",
       "text": "When you log in to ClickTime, you have to fill in the organization ID. What is it for Bitcoin Suisse?",
+      "host": { "before": "The number everyone has typed fifty times and nobody remembers.", "after": "If you got this right, you probably fill in your timesheets on time. Respect." },
       "image": "/images/btcs-christmas-quiz/clicktime.jpg",
       "correctNumber": 1455
     },
     {
       "type": "MultipleChoice",
       "text": "Which colleague ran for the local council in the recent elections?",
+      "host": { "after": "1777 votes. Congratulations, Martin. Please fix the potholes." },
       "explanation": "Martin Opoldus got 1777 votes in total and was elected.",
       "explanationImage": "/images/btcs-christmas-quiz/martin-real.jpg",
       "image": "/images/btcs-christmas-quiz/opoldus.jpg",
@@ -186,6 +215,7 @@
     {
       "type": "MultipleChoice",
       "text": "What did Pope Francis call the real holy water?",
+      "host": { "before": "This is a genuine quote. I checked.", "after": "Whiskey. The Vatican knows." },
       "image": "/images/btcs-christmas-quiz/pope.jpg",
       "options": ["Tequila", "Whiskey", "Kofola", "Coca-Cola"],
       "correctIndex": 1
@@ -193,6 +223,7 @@
     {
       "type": "Grouping",
       "text": "Match each colleague with their Instagram name.",
+      "host": { "before": "Time to find out who follows whom.", "after": "If you got all of these, we need to talk." },
       "pairs": [
         { "left": { "image": "/images/btcs-christmas-quiz/erik.jpg",   "text": "Erik" },   "right": { "text": "1markosh" } },
         { "left": { "image": "/images/btcs-christmas-quiz/lujza.png",  "text": "Lujza" },  "right": { "text": "magical_breeze" } },
@@ -204,6 +235,7 @@
     {
       "type": "MultipleChoice",
       "text": "Which of our colleagues is this kid?",
+      "host": { "before": "Zoom in. Look at the eyes. The eyes never change.", "after": "Marcel. Same smile, just taller now." },
       "explanationImage": "/images/btcs-christmas-quiz/marcels.jpg",
       "image": "/images/btcs-christmas-quiz/marcelko.jpg",
       "imageOnPhones": true,
@@ -214,6 +246,7 @@
     {
       "type": "MultipleChoice",
       "text": "We had a quiz at last year's summer drinks event. What was the name of the winning team?",
+      "host": { "before": "Some of you were there. Some of you won. Some of you have been bitter since.", "after": "Julian a plebs. The plebs rise again." },
       "explanationImage": "/images/btcs-christmas-quiz/diploma-real.jpg",
       "image": "/images/btcs-christmas-quiz/diploma.jpg",
       "options": ["Štefan a bitches", "Michal a peasants", "Martin a squatters", "Julian a plebs"],
@@ -222,6 +255,7 @@
     {
       "type": "MultipleChoice",
       "text": "Who had a presentation today on MoCa (morning call)?",
+      "host": { "before": "Final round of 'were you actually listening this morning'.", "after": "Roman. Hope you were at least pretending to pay attention." },
       "options": ["Peter", "Andrej", "Roman", "Donald"],
       "optionImages": ["/images/btcs-christmas-quiz/peterc.jpg", "/images/btcs-christmas-quiz/andrejm.jpg", "/images/btcs-christmas-quiz/romanp.jpg", "/images/btcs-christmas-quiz/donald.jpg"],
       "correctIndex": 2
@@ -230,6 +264,7 @@
     {
       "type": "ClosestNumber",
       "text": "What was the price of Bitcoin in USD today at 8 am?",
+      "host": { "before": "Last question. A price check, the most Bitcoin Suisse question possible.", "after": "Whoever was closest: you're either a genius or you looked at your phone. Either way, points." },
       "image": "/images/btcs-christmas-quiz/bitcoin.jpg",
       "correctNumber": 48279,
       "unit": "USD"

@@ -964,7 +964,36 @@ public sealed partial class GameService
             DepartmentPodium,
             _phoneMode,
             _phase == Phase.Finished ? CheerViews() : null,
-            _phase == Phase.Finished ? CheersInMs : 0);
+            _phase == Phase.Finished ? CheersInMs : 0,
+            BuildHostCue());
+    }
+
+    /// <summary>
+    /// The host's lines for this moment, from quiz.json: the intro and lobby one-liners in the lobby, a question's
+    /// "before" note while it is up, its "after" note on the answer, and the next question's "before" on the standings
+    /// (to tease it). Only the admins' channel gets it, so it never reaches the phones.
+    /// </summary>
+    private HostCue? BuildHostCue()
+    {
+        static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        switch (_phase)
+        {
+            case Phase.Lobby when Quiz.Host is { } h:
+            {
+                var lines = h.Lobby.Select(Clean).OfType<string>().ToList();
+                return Clean(h.Intro) is null && lines.Count == 0 ? null
+                    : new HostCue("Your intro", Clean(h.Intro), lines.Count > 0 ? "While people join" : null, lines);
+            }
+            case Phase.Reading or Phase.Question when Clean(CurrentQuestion.Host?.Before) is { } before:
+                return new HostCue("Say now", before, null, []);
+            case Phase.Reveal when Clean(CurrentQuestion.Host?.After) is { } after:
+                return new HostCue("After the answer", after, null, []);
+            case Phase.Leaderboard when _questionIndex + 1 < Quiz.Questions.Count
+                                     && Clean(Quiz.Questions[_questionIndex + 1].Host?.Before) is { } next:
+                return new HostCue($"Coming up: question {_questionIndex + 2}", next, null, []);
+            default:
+                return null;
+        }
     }
 
     private PlayerView BuildPlayerView(PlayerState p, PhoneBoard? board)

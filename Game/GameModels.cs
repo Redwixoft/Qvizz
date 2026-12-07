@@ -164,7 +164,12 @@ public sealed record AdminView(
     /// <summary>Game over: the players' cheers (hidden ones left out), oldest first.</summary>
     IReadOnlyList<CheerView>? Cheers = null,
     /// <summary>Game over: how long the podium stays on its own before the cheers join it (0 = now).</summary>
-    int CheersInMs = 0);
+    int CheersInMs = 0,
+    /// <summary>The host's lines for this moment (from quiz.json), for the host remote. Null when there are none.</summary>
+    HostCue? Cue = null);
+
+/// <summary>What the host can say right now: a heading, some text (paragraphs split by new lines) and/or one-liners.</summary>
+public sealed record HostCue(string Heading, string? Text, string? LinesHeading, IReadOnlyList<string> Lines);
 
 public sealed record PlayerView(
     Phase Phase,

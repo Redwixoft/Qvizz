@@ -68,6 +68,11 @@ a live copy in memory so phones get instant responses.
 ## Quiz content
 
 Edit `Quiz/quiz.json` and restart. Put images in `wwwroot/images/` and reference them as `/images/file.jpg`.
+
+Host notes (shown on the host remote only, never on the big screen or phones): `"host": { "intro": "...", "lobby": ["..."] }`
+at the top of the quiz for your welcome speech (a new line `\n` starts a paragraph) and lobby one-liners, and
+`"host": { "before": "...", "after": "..." }` on any question. "Before" shows while the question is up (and as
+"Coming up" on the standings before it), "after" once the answer is shown.
 Question types: `MultipleChoice` (4 options + `correctIndex`, optional `optionImages`: 4 pictures shown with the options;
 with empty option texts (`""`) the answers are only the pictures, shown large; optional `optionNames`: a name for each
 picture, shown only once the answer is revealed), `TrueFalse` (`correctBool`),

@@ -43,6 +43,24 @@ public sealed class DepartmentSettings
     public List<Department> List { get; set; } = [];
 }
 
+/// <summary>What the host says around a question: shown on the host remote only, never on the big screen or phones.</summary>
+public sealed class HostNote
+{
+    /// <summary>To say while the question is up (read it out, tease it).</summary>
+    public string? Before { get; set; }
+    /// <summary>To say once the answer is shown.</summary>
+    public string? After { get; set; }
+}
+
+/// <summary>The host's script for the start of the evening, on the host remote in the lobby.</summary>
+public sealed class HostScript
+{
+    /// <summary>The welcome speech. A new line starts a new paragraph.</summary>
+    public string? Intro { get; set; }
+    /// <summary>One-liners for while people join.</summary>
+    public List<string> Lobby { get; set; } = [];
+}
+
 public sealed class GroupPair
 {
     public QuizItem Left { get; set; } = new();
@@ -61,6 +79,9 @@ public sealed class Question
     public string? Explanation { get; set; }
     /// <summary>Optional: a picture shown with the correct answer, in place of the question's picture.</summary>
     public string? ExplanationImage { get; set; }
+
+    /// <summary>Optional: the host's lines for this question (host remote only).</summary>
+    public HostNote? Host { get; set; }
 
     /// <summary>Optional override of the default time limit.</summary>
     public int? TimeLimitSeconds { get; set; }
@@ -129,6 +150,9 @@ public sealed class QuizDefinition
     public bool Festive { get; set; }
 
     public DepartmentSettings? Departments { get; set; }
+
+    /// <summary>Optional: the host's intro and lobby one-liners (host remote only).</summary>
+    public HostScript? Host { get; set; }
 
     /// <summary>The departments players can pick from, or none when switched off.</summary>
     [JsonIgnore]
