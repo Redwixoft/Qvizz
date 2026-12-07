@@ -5,7 +5,9 @@
 //   dotnet run -- https://my-app.up.railway.app 40
 //
 // While it runs:  D = drop 5 bots (like phones losing Wi-Fi, they come back)
-//                 A = add 5 more bots      Q = quit (all bots leave)
+//                 A = add 5 more bots      C = 5 bots send a cheer now (game over)
+//                 Q = quit (all bots leave)
+// After the game most bots also send a few cheers by themselves, spread over the first minutes of the podium.
 
 using System.Collections.Concurrent;
 using System.IO.Compression;
@@ -46,6 +48,7 @@ while (!cts.IsCancellationRequested)
         if (key == 'Q') break;
         if (key == 'D') DropSome(5);
         if (key == 'A') _ = AddBots(5);
+        if (key == 'C') CheerSome(5);
     }
     if (interactive) Draw();
     else if (DateTime.Now - lastPrint > TimeSpan.FromSeconds(3)) { lastPrint = DateTime.Now; Console.WriteLine(StatusLine()); while (stats.NewEvents.TryDequeue(out var ev)) Console.WriteLine("  " + ev); }
@@ -83,13 +86,23 @@ void DropSome(int howMany)
     foreach (var b in victims) _ = b.DropAndComeBackAsync();
 }
 
+void CheerSome(int howMany)
+{
+    var cheerers = All().Where(b => b.Joined && b.Latest is { Phase: "Finished", CheersLeft: > 0 })
+        .OrderBy(_ => Random.Shared.Next()).Take(howMany).ToList();
+    if (cheerers.Count == 0) { stats.Log("Nobody can cheer right now (cheers open on the final podium, 3 per bot)"); return; }
+    stats.Log($"{cheerers.Count} bots cheer now: {string.Join(", ", cheerers.Select(b => b.Name))}");
+    foreach (var b in cheerers) _ = b.CheerAsync();
+}
+
 string StatusLine()
 {
     var s = All().Select(b => b.Latest).Where(x => x is not null).GroupBy(x => x!.Value.QuestionIndex).OrderByDescending(g => g.Count()).FirstOrDefault()?.First();
     var phase = s?.Phase ?? "-";
     var q = s is { } st && st.QuestionIndex >= 0 ? $"{st.QuestionIndex + 1}/{st.QuestionCount}" : "-";
     return $"connected {All().Count(b => b.Connected)}/{All().Length} | joined {All().Count(b => b.Joined)} | phase {phase} | question {q} | " +
-           $"answers sent {stats.Answers} | answer errors {stats.AnswerErrors} | reconnects {stats.Reconnects} | errors {stats.Errors} | " +
+           $"answers sent {stats.Answers} | answer errors {stats.AnswerErrors} | cheers sent {stats.Cheers} | cheer errors {stats.CheerErrors} | " +
+           $"reconnects {stats.Reconnects} | errors {stats.Errors} | " +
            $"files {stats.Files} ({stats.Bytes / 1048576.0:0.0} MB) | slowest {stats.SlowestMs} ms | download errors {stats.DownloadErrors}";
 }
 
@@ -110,6 +123,7 @@ void Draw()
     lines.Add("");
     lines.Add($"  Answers sent   : {stats.Answers}");
     lines.Add($"  Answer errors  : {stats.AnswerErrors}   (server refused an answer: should stay 0, except 'Time is up!' right at the end)");
+    lines.Add($"  Cheers sent    : {stats.Cheers}   errors: {stats.CheerErrors}   (after the game; should stay 0)");
     lines.Add($"  Reconnects     : {stats.Reconnects}");
     lines.Add($"  Errors         : {stats.Errors}   (should stay 0)");
     lines.Add("");
@@ -123,7 +137,7 @@ void Draw()
     lines.Add("  Recent events:");
     foreach (var e in stats.Recent()) lines.Add("    " + e);
     lines.Add("");
-    lines.Add("  [D] drop 5 bots (they come back)   [A] add 5 bots   [Q] quit");
+    lines.Add("  [D] drop 5 bots (they come back)   [A] add 5 bots   [C] 5 bots cheer now   [Q] quit");
 
     Console.SetCursorPosition(0, 0);
     var h = Console.WindowHeight - 1;
@@ -142,7 +156,7 @@ static string Ask(string question, string fallback)
 
 /// <summary>The bits of the server's "playerState" message a bot cares about.</summary>
 readonly record struct View(string Phase, int QuestionIndex, int QuestionCount, int RemainingMs, bool Answered, bool Paused,
-                            int Score, int Rank, string? QuestionType, int Options, int Pieces, string[] Images)
+                            int Score, int Rank, string? QuestionType, int Options, int Pieces, string[] Images, int CheersLeft)
 {
     /// <summary>Every picture the phone page would show for this state: option pictures, grouping/ordering
     /// pictures, the player's own face and the rival's face.</summary>
@@ -185,7 +199,9 @@ readonly record struct View(string Phase, int QuestionIndex, int QuestionCount, 
             type,
             Len("options"),
             type == "Ordering" ? Len("orderItems") : Len("groupLeft"),
-            FindImages(s, q));
+            FindImages(s, q),
+            // an older server without cheers simply has none left
+            s.TryGetProperty("cheersLeft", out var cl) && cl.ValueKind == JsonValueKind.Number ? cl.GetInt32() : 0);
     }
 }
 
@@ -199,6 +215,7 @@ sealed class Bot(string hubUrl, string name, Stats stats, CancellationToken stop
     private HubConnection? _conn;
     private Guid? _playerId;
     private int _answeredQuestion = -1;
+    private bool _cheering;   // this game's after-party cheers have been planned
     private bool _kicked;
     private readonly object _lock = new();
     private readonly Uri _site = new(hubUrl[..^"/hub".Length] + "/");
@@ -274,7 +291,7 @@ sealed class Bot(string hubUrl, string name, Stats stats, CancellationToken stop
         conn.On("reset", () =>
         {
             stats.Log($"{Name}: game was reset, joining the new game");
-            _playerId = null; _answeredQuestion = -1; Latest = null;
+            _playerId = null; _answeredQuestion = -1; _cheering = false; Latest = null;
             _ = Task.Delay(Random.Shared.Next(1000, 5000), stop).ContinueWith(_ => JoinAsync());
         });
         conn.On("kicked", () =>
@@ -362,10 +379,54 @@ sealed class Bot(string hubUrl, string name, Stats stats, CancellationToken stop
 
         lock (_lock)
         {
+            if (v.Phase == "Finished" && !_cheering)
+            {
+                _cheering = true;
+                _ = PlanCheersAsync();
+                return;
+            }
             if (v.Phase != "Question" || v.QuestionIndex == _answeredQuestion || v.QuestionType is null) return;
             _answeredQuestion = v.QuestionIndex;
         }
         _ = PlayQuestionAsync(v);
+    }
+
+    /// <summary>
+    /// After the game, like people at the party: about 3 in 10 don't cheer at all, the rest send 1 to 3 cheers
+    /// at random moments over the first 3 minutes (so some arrive before the big screen shows them, some after,
+    /// and with many bots there are more than fit on the screen at once).
+    /// </summary>
+    private async Task PlanCheersAsync()
+    {
+        if (Random.Shared.NextDouble() < 0.3) return;
+        var times = Enumerable.Range(0, Random.Shared.Next(1, 4)).Select(_ => Random.Shared.Next(2_000, 180_000)).Order().ToList();
+        var waited = 0;
+        foreach (var at in times)
+        {
+            try { await Task.Delay(at - waited, stop); } catch (TaskCanceledException) { return; }
+            waited = at;
+            if (Latest is not { Phase: "Finished" }) return;   // a new game started meanwhile
+            await CheerAsync();
+        }
+    }
+
+    /// <summary>Sends one cheer, if the bot has any left.</summary>
+    public async Task CheerAsync()
+    {
+        if (_conn is null || !Joined || Latest is not { Phase: "Finished", CheersLeft: > 0 }) return;
+        try
+        {
+            var err = await _conn.InvokeAsync<string?>("SendCheer", CheerTexts.Pick(), stop);
+            Interlocked.Increment(ref stats.Cheers);
+            // two sends crossing (a planned one and a [C] press) can hit the limit of 3: that's the server doing its job
+            if (err is not null && err.Contains("all", StringComparison.OrdinalIgnoreCase)) return;
+            if (err is not null)
+            {
+                Interlocked.Increment(ref stats.CheerErrors);
+                stats.Log($"{Name}: cheer refused: {err}");
+            }
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested) { stats.Error($"{Name}: cheer failed: {ex.GetBaseException().Message}"); }
     }
 
     /// <summary>Thinks for a while like a person, answers, and sometimes changes its mind.</summary>
@@ -415,7 +476,7 @@ sealed class Bot(string hubUrl, string name, Stats stats, CancellationToken stop
 
 sealed class Stats
 {
-    public int Answers, AnswerErrors, Reconnects, Errors;
+    public int Answers, AnswerErrors, Cheers, CheerErrors, Reconnects, Errors;
     private readonly ConcurrentQueue<string> _recent = new();
     public readonly ConcurrentQueue<string> NewEvents = new();
 
@@ -445,7 +506,36 @@ sealed class Stats
     public IEnumerable<string> Recent() => _recent.ToArray();
 }
 
-/// <summary>One shared HTTP client for all bots, allowed to open many connections at once like many phones.</summary>
+/// <summary>
+/// What bots shout after the game: friendly and office-safe, from a two-letter "GG!" up to the full 100 characters,
+/// with the odd emoji, so the big screen gets every size of slip to fit.
+/// </summary>
+static class CheerTexts
+{
+    private static readonly string[] All =
+    [
+        "GG!",
+        "Well played, everyone!",
+        "Rematch next year?",
+        "Who wrote these questions? Brilliant.",
+        "Merry Christmas! 🎄",
+        "I was robbed on the matching one.",
+        "Cheers to the organisers 🥂",
+        "Next time I'm reading the questions twice before I tap.",
+        "That dog question got me. Never again.",
+        "Speed bonus, my old friend, where were you tonight?",
+        "Top three or bust. Bust it is. See you next year!",
+        "Huge thanks to everyone who came, and to whoever made this quiz: the best part of the whole party!",
+    ];
+
+    /// <summary>A random cheer, trimmed to the 100-character limit just in case.</summary>
+    public static string Pick()
+    {
+        var text = All[Random.Shared.Next(All.Length)];
+        return text.Length <= 100 ? text : text[..100];
+    }
+}
+
 /// <summary>The departments from the server's quiz settings (/look.json), read once; empty when switched off.</summary>
 static class Departments
 {
@@ -471,6 +561,7 @@ static class Departments
     }
 }
 
+/// <summary>One shared HTTP client for all bots, allowed to open many connections at once like many phones.</summary>
 static class Downloads
 {
     public static readonly HttpClient Http = new(new SocketsHttpHandler { MaxConnectionsPerServer = 500, AutomaticDecompression = System.Net.DecompressionMethods.All })

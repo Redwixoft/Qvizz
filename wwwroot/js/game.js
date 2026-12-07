@@ -63,9 +63,10 @@
     // so typing / arranging is never interrupted.
     const key = picking ? 'dept' : drawing ? 'draw'
       : s.phase === 'Question' ? `Question:${s.questionIndex}`
-      : `${s.phase}:${s.questionIndex}:${s.me.avatarUrl}:${s.playerCount}:${s.me.department || ''}`;
+      : `${s.phase}:${s.questionIndex}:${s.me.avatarUrl}:${s.playerCount}:${s.me.department || ''}:${s.board ? 'board:' + tableKey(s) : ''}`;
     if (key === renderedKey) {
       if (s.phase === 'Question') updateQuestion(s);
+      if (s.phase === 'Finished') updateCheers(s);
       return;
     }
     renderedKey = key;
@@ -86,7 +87,10 @@
     }
   }
 
-  const meChip = s => `<div class="me">${face(s.me)}<span class="n">${esc(s.me.nickname)}${s.me.streak >= 3 ? ' <span class="fire" title="On a streak">🔥</span>' : ''}</span><span class="s">${fmt(s.me.score)}</span><span class="chip">#${s.me.rank}</span></div>`;
+  // No projector (s.board is set): the lobby lists everyone, so redraw when someone joins, draws or drops out.
+  const tableKey = s => (s.board?.players || []).map(p => `${p.id}${p.avatarUrl}${p.connected}${p.departmentColor || ''}`).join('|');
+
+  const meChip = s =>`<div class="me">${face(s.me)}<span class="n">${esc(s.me.nickname)}${s.me.streak >= 3 ? ' <span class="fire" title="On a streak">🔥</span>' : ''}</span><span class="s">${fmt(s.me.score)}</span><span class="chip">#${s.me.rank}</span></div>`;
 
   // ---------- join ----------
   function showJoin(message) {
@@ -119,14 +123,90 @@
       <div class="center">
         ${face(s.me, 'pawn')}
         <h2 class="on-board" style="font-size:40px">${esc(s.me.nickname)}</h2>
-        <p class="soft">You're in. Keep an eye on the big screen; the game starts any moment.</p>
+        <p class="soft">${s.board ? 'You\'re in. Everything happens right here on your phone; the game starts any moment.' : 'You\'re in. Keep an eye on the big screen; the game starts any moment.'}</p>
         ${departments.length ? `<p class="dept-line">${s.me.department ? `<i style="background:${esc(s.me.departmentColor)}"></i>${esc(s.me.department)}` : 'No department'}</p>` : ''}
         <button class="btn light plastic" id="redraw" type="button">${s.me.avatarUrl ? 'Redraw my face' : 'Draw my face'}</button>
         ${departments.length ? `<button class="btn light plastic" id="changeDept" type="button">${s.me.department ? 'Change department' : 'Pick my department'}</button>` : ''}
-      </div>`;
+      </div>
+      ${s.board ? boardTable(s) : ''}`;
     $('#redraw').onclick = () => { drawing = true; render(); };
     const cd = $('#changeDept'); if (cd) cd.onclick = () => { picking = true; render(); };
   }
+
+  // ================= no projector: the big-screen content on the phone (s.board) =================
+
+  // Lobby: everyone at the table.
+  function boardTable(s) {
+    const players = s.board.players;
+    return `<section class="board-card" aria-label="Players at the table">
+      <h3>At the table <span class="num">${players.length}</span></h3>
+      <ul class="board-table">${players.map(p => `
+        <li class="${p.connected ? '' : 'offline'} ${p.id === s.me.id ? 'me-row' : ''}">${face(p)}<span class="nm">${esc(p.nickname)}</span>${p.avatarUrl ? '' : '<small>drawing…</small>'}</li>`).join('')}</ul>
+    </section>`;
+  }
+
+  // Question: how many have answered so far.
+  const boardCount = s => {
+    const b = s.board, t = s.question?.type;
+    const verb = t === 'Grouping' || t === 'Ordering' ? 'arranging' : t === 'ClosestNumber' ? 'guesses in' : 'locked in';
+    return `<b class="num">${b.answeredCount}</b> of ${b.connectedCount} ${verb}`;
+  };
+
+  // Reveal: the question again, how everyone voted / the right order / the closest guesses, and the explanation.
+  function boardReveal(s) {
+    const q = s.board.question, r = s.board.reveal;
+    if (!q || !r) return '';
+    const first = r.firstCorrect.map(p => esc(p.nickname)).join(', ');
+    let meta = '', body = '';
+    if (q.type === 'MultipleChoice' || q.type === 'TrueFalse') {
+      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} got it right${first ? ` · first in: ${first}` : ''}`;
+      const total = Math.max(1, r.answeredPlayers);
+      body = `<ul class="board-votes">${q.options.map((o, i) => {
+        const win = i === r.correctIndex;
+        const pic = q.optionImages?.[i] ? `<img class="opic" src="${esc(q.optionImages[i])}" alt="">` : '';
+        return `<li class="${win ? 'win' : 'out'}" style="--v:${(r.optionCounts[i] / total) * 100}%">
+          <span class="ans-tok ${optClass(q.type, i)}">${win ? ICON.check('#fff') : LETTERS[i]}</span>${pic}
+          <span class="t">${esc(o || r.optionNames?.[i] || '')}</span><b class="num">${r.optionCounts[i]}</b></li>`;
+      }).join('')}</ul>`;
+    } else if (q.type === 'Grouping') {
+      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} matched every pair${first ? ` · first: ${first}` : ''}`;
+      body = `<ul class="board-pairs">${r.correctPairs.map(p => `<li><span>${item(p.left)}</span><i aria-hidden="true">→</i><span>${item(p.right)}</span></li>`).join('')}</ul>`;
+    } else if (q.type === 'Ordering') {
+      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} got the whole order right${first ? ` · first: ${first}` : ''}`;
+      const ends = q.topLabel || q.bottomLabel ? `<p class="board-ends">${esc(q.topLabel || '')}${q.topLabel && q.bottomLabel ? ' → ' : ''}${esc(q.bottomLabel || '')}</p>` : '';
+      body = `${ends}<ol class="board-order">${r.correctOrder.map((it, i) => `<li><b class="num">${i + 1}</b><span>${item(it)}</span>${r.answeredPlayers
+        ? `<em class="num" title="players who put it here">${r.placedRight[i]}/${r.answeredPlayers}</em>` : ''}</li>`).join('')}</ol>`;
+    } else {
+      meta = r.closestGuesses.length ? 'Closest guesses' : 'Nobody guessed this time';
+      body = `<div class="board-number"><b class="num">${fmt(r.correctNumber)}</b>${q.unit ? `<span>${esc(q.unit)}</span>` : ''}</div>
+        <ol class="board-closest">${r.closestGuesses.map(g => `<li>${face({ ...g })}<span>${esc(g.nickname)}</span><b class="num">${fmt(g.guess)}</b><em class="num">+${g.points}</em></li>`).join('')}</ol>`;
+    }
+    const pic = r.explanationImage || q.image;
+    return `<section class="board-card">
+      <h3>${esc(q.text)}</h3>
+      ${pic ? `<button type="button" class="qpic" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt=""></button>` : ''}
+      <p class="board-meta">${meta}</p>
+      ${body}
+      ${r.explanation ? `<p class="board-why"><span>Why</span>${esc(r.explanation)}</p>` : ''}
+    </section>`;
+  }
+
+  // Standings after each question: everyone, this player highlighted.
+  function boardStandings(s) {
+    const list = s.board.standings;
+    return `<section class="recap standings-list board-standings" aria-label="Standings">
+      <h3>Standings <small>after Q ${s.questionIndex + 1} / ${s.questionCount}</small></h3>
+      <ol>${list.map(p => {
+        const m = move(p);
+        return `<li class="${p.id === s.me.id ? 'me-row' : ''}"><b class="rk num">${p.rank}</b>${face(p)}<span class="nm">${esc(p.nickname)}${p.streak >= 3 ? ' 🔥' : ''}${m.n ? ` <span class="mv ${m.cls}">${m.icon}${m.n}</span>` : ''}</span><span class="chip ${p.gain ? '' : 'zero'}">+${p.gain}</span><b class="num sc">${fmt(p.score)}</b></li>`;
+      }).join('')}</ol>
+    </section>`;
+  }
+
+  // Awards: every award with its winner.
+  const boardAwards = s => `<div class="my-awards board-awards">${s.board.awards.map((a, i) => `
+    <div class="my-award ${a.winner.id === s.me.id ? 'mine' : ''}" style="animation-delay:${200 + i * 350}ms">${face(a.winner)}
+      <div><b>${esc(a.title)}</b><span class="who">${esc(a.winner.nickname)}${a.winner.id === s.me.id ? ' (you!)' : ''}</span><span>${esc(a.blurb)} · ${esc(a.stat)}</span></div></div>`).join('')}</div>`;
 
   // ---------- department (optional) ----------
   function showDepartmentPick() {
@@ -298,7 +378,8 @@
         </form>`;
     }
     const spacer = q.type === 'ClosestNumber' ? '<div style="flex:1"></div>' : '';
-    app.innerHTML = topbar(s) + phonePic(s) + body + `<div id="answerStatus" class="pstatus"></div>` + spacer + meChip(s);
+    const count = s.board ? `<div id="boardCount" class="board-count"></div>` : '';
+    app.innerHTML = topbar(s) + phonePic(s) + body + `<div id="answerStatus" class="pstatus"></div>` + count + spacer + meChip(s);
     countdown.start(s.remainingMs, secs => renderTimer($('#timer'), secs));
 
     app.querySelectorAll('.abtn').forEach(b => b.onclick = () => {
@@ -331,6 +412,7 @@
     if (q.type === 'MultipleChoice' || q.type === 'TrueFalse') markChoice(s.myChoice);
     const status = $('#answerStatus');
     const note = $('#savedNote'); if (note) note.hidden = !s.answered;
+    const count = $('#boardCount'); if (count && s.board) count.innerHTML = boardCount(s);
     if (!status) return;
     if (!s.answered) {
       status.textContent = q.type === 'Grouping' || q.type === 'Ordering' ? 'Your answer saves automatically.'
@@ -481,6 +563,8 @@
       </div>
       <div class="rankline">You are #${s.me.rank} of ${s.playerCount}${m.n ? `<span class="mv ${m.cls}">${m.icon}${m.n}</span>` : ''}</div>
       ${s.boost ? `<div class="boost">${s.boostRival ? face(s.boostRival) : ''}<span>${esc(s.boost)}</span></div>` : ''}
+      ${s.board && s.phase === 'Reveal' ? boardReveal(s) : ''}
+      ${s.board && s.phase === 'Leaderboard' ? boardStandings(s) : ''}
       <div style="flex:1"></div>
       ${meChip(s)}`;
   }
@@ -498,6 +582,15 @@
     `<div class="my-award"><b>${esc(a.title)}</b><span>${esc(a.stat)}</span></div>`).join('')}</div>` : '';
 
   function showAwards(s) {
+    if (s.board) {
+      app.innerHTML = `
+        <h2 class="on-board" style="font-size:34px;text-align:center">And the awards go to…</h2>
+        ${s.myAwards.length ? `<p class="soft" style="align-self:center;text-align:center">You won ${s.myAwards.length === 1 ? 'an award' : `${s.myAwards.length} awards`}. Take a bow!</p>` : ''}
+        ${boardAwards(s)}
+        <div style="flex:1"></div>
+        ${meChip(s)}`;
+      return;
+    }
     app.innerHTML = `
       <div class="center">
         <h2 class="on-board" style="font-size:36px">Award time!</h2>
@@ -662,11 +755,81 @@
         <div class="chip final-pts">${fmt(s.me.score)} pts</div>
         ${face(s.me, 'pawn')}
         <p class="soft">${rank === 1 ? 'Champion of the table. Take a bow!' : podium ? 'On the podium. What a game!' : 'Thanks for playing. Rematch next time?'}</p>
+        ${cheerBox(s)}
+        ${s.board ? '<section class="recap cheer-wall-phone" id="cheerWall" aria-label="Cheers" hidden></section>' : ''}
         ${myAwards(s)}
         ${recap(s)}
         ${finalStandings(s)}
       </div>`;
     app.querySelectorAll('[data-compare]').forEach(b => b.onclick = () => openCompare(b.dataset.compare, b));
+    wireCheerBox();
+    updateCheers(s);
+  }
+
+  // ---------- cheers: a few short messages for the big screen once the game is over ----------
+  function cheerBox(s) {
+    const max = s.cheerLength || 100;
+    return `<section class="cheer-box" aria-labelledby="cheerTitle">
+      <h3 id="cheerTitle">Cheer the table</h3>
+      <p>${s.board ? 'Everyone sees it on their phone.' : 'Your message goes up on the big screen next to the podium.'}</p>
+      <form id="cheerForm" autocomplete="off">
+        <textarea id="cheerText" rows="2" maxlength="${max}" enterkeyhint="send" aria-label="Your cheer" placeholder="Great game, everyone!"></textarea>
+        <div class="cheer-row">
+          <span class="cheer-count num" id="cheerCount" aria-live="polite">0/${max}</span>
+          <span class="cheer-left" id="cheerLeft"></span>
+          <button class="btn plastic" type="submit" id="cheerSend">Send</button>
+        </div>
+        <div class="error" id="cheerError" role="alert"></div>
+      </form>
+      <p class="cheer-done" id="cheerDone" hidden>All your cheers are on their way. Thanks!</p>
+      <ol class="my-cheers" id="myCheers" aria-label="Your cheers"></ol>
+    </section>`;
+  }
+
+  function wireCheerBox() {
+    const form = $('#cheerForm');
+    if (!form) return;
+    const input = $('#cheerText'), count = $('#cheerCount'), error = $('#cheerError'), sendBtn = $('#cheerSend');
+    const max = +input.maxLength;
+    const sync = () => {
+      count.textContent = `${input.value.length}/${max}`;
+      sendBtn.disabled = !input.value.trim();
+    };
+    input.oninput = () => { error.textContent = ''; sync(); };
+    // Enter sends: a cheer is one line
+    input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } };
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      sendBtn.disabled = true;
+      const err = await conn.invoke('SendCheer', text).catch(x => x.message);
+      if (err) { error.textContent = err; sync(); return; }
+      input.value = '';
+      sync();
+      input.blur();
+    };
+    sync();
+  }
+
+  // Refreshes the cheer parts in place (the rest of the final screen, and anything being typed, stays as it is).
+  function updateCheers(s) {
+    const left = s.cheersLeft ?? 0;
+    const mine = s.myCheers || [];
+    const form = $('#cheerForm');
+    if (form) {
+      form.hidden = left === 0;
+      $('#cheerDone').hidden = left > 0;
+      $('#cheerLeft').textContent = `${left} left`;
+      $('#myCheers').innerHTML = mine.map(c => `<li class="${c.hidden ? 'gone' : ''}"><span class="t">${esc(c.text)}</span>${c.hidden ? '<small>Taken down by the host</small>' : ''}</li>`).join('');
+    }
+    const wall = $('#cheerWall');
+    if (wall) {
+      const list = [...(s.board?.cheers || [])].reverse();   // newest first
+      wall.hidden = !list.length;
+      wall.innerHTML = `<h3>Cheers</h3><ol>${list.map(c => `
+        <li class="${c.player.id === s.me.id ? 'me-row' : ''}">${face(c.player)}<span class="nm">${esc(c.player.nickname)}</span><p>${esc(c.text)}</p></li>`).join('')}</ol>`;
+    }
   }
 
   // ================= connection =================

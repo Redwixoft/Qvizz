@@ -18,6 +18,8 @@ public sealed class GameOptions
     /// <summary>Multiple choice / true-false: once everyone has answered, the question ends this long after the last change.</summary>
     public int EarlyEndSeconds { get; set; } = 3;
     public string QuizFile { get; set; } = "Quiz/quiz.json";
+    /// <summary>How long the final podium has the big screen to itself before the players' cheers join it.</summary>
+    public int CheersDelaySeconds { get; set; } = 120;
     /// <summary>Public address players open, e.g. "https://qvizz.up.railway.app/game". Shown as the lobby QR code.</summary>
     public string? PublicUrl { get; set; }
 }
@@ -62,6 +64,8 @@ public sealed partial class GameService
     private int _earlyEndVersion;           // invalidates a stale "everyone has answered" countdown
     private RevealInfo? _reveal;
     private IReadOnlyList<Award> _awards = [];
+    /// <summary>No projector: the phones show the big-screen content too. Off by default; kept across "New game".</summary>
+    private bool _phoneMode;
     private TimeSpan? _pausedRemaining;     // set while the host has paused the timer
 
     public QuizDefinition Quiz { get; }
@@ -128,6 +132,8 @@ public sealed partial class GameService
         _nextSeat = g.NextSeat;
         _reveal = g.RevealJson is null ? null : JsonSerializer.Deserialize<RevealInfo>(g.RevealJson, Json);
         _pausedRemaining = g.PausedRemainingMs is int pausedMs ? TimeSpan.FromMilliseconds(pausedMs) : null;
+        _phoneMode = g.PhoneMode;
+        _cheers = g.CheersJson is null ? [] : JsonSerializer.Deserialize<List<Cheer>>(g.CheersJson, Json) ?? [];
         _awards = g.AwardsJson is null ? [] : JsonSerializer.Deserialize<List<Award>>(g.AwardsJson, Json) ?? [];
 
         var players = await db.Players.AsNoTracking().Where(p => p.GameId == g.Id && p.KickedAt == null).ToListAsync();
@@ -194,6 +200,8 @@ public sealed partial class GameService
         AwardsJson = _awards.Count == 0 ? null : JsonSerializer.Serialize(_awards, Json),
         QuizJson = _quizJson,
         PausedRemainingMs = _pausedRemaining is { } left ? (int)left.TotalMilliseconds : null,
+        PhoneMode = _phoneMode,
+        CheersJson = _cheers.Count == 0 ? null : JsonSerializer.Serialize(_cheers, Json),
         CreatedAt = _createdAt,
         StartedAt = _startedAt,
         FinishedAt = _finishedAt
@@ -244,8 +252,7 @@ public sealed partial class GameService
             SavePlayer(player);
 
             Attach(player, connectionId);
-            await PushAdminAsync();
-            await PushPlayerAsync(player);
+            await PushChangeAsync(player);
             return (player.Id, null);
         }
         finally { _gate.Release(); }
@@ -258,8 +265,7 @@ public sealed partial class GameService
         {
             if (!_players.TryGetValue(playerId, out var player)) return false;
             Attach(player, connectionId);
-            await PushAdminAsync();
-            await PushPlayerAsync(player);
+            await PushChangeAsync(player);
             return true;
         }
         finally { _gate.Release(); }
@@ -281,7 +287,8 @@ public sealed partial class GameService
             if (_players.TryGetValue(id, out var p) && p.ConnectionId == connectionId) p.ConnectionId = null;
             // The last player still thinking may have just dropped out.
             ArmEarlyEnd();
-            await PushAdminAsync();
+            if (_phoneMode) await PushAllAsync();   // the phones show who is at the table
+            else await PushAdminAsync();
         }
         finally { _gate.Release(); }
     }
@@ -302,8 +309,7 @@ public sealed partial class GameService
             player.AvatarVersion++;
             SavePlayer(player);
             _db.Save(new AvatarEntity { PlayerId = player.Id, Png = png });
-            await PushAdminAsync();
-            await PushPlayerAsync(player);
+            await PushChangeAsync(player);
             return null;
         }
         finally { _gate.Release(); }
@@ -376,8 +382,7 @@ public sealed partial class GameService
             // after the last change (each change restarts that). Grouping / number questions always run the full time.
             ArmEarlyEnd();
 
-            await PushAdminAsync();
-            await PushPlayerAsync(player);
+            await PushChangeAsync(player);
             return null;
         }
         finally { _gate.Release(); }
@@ -393,8 +398,7 @@ public sealed partial class GameService
             if (player.CurrentAnswer is null) return null;
             player.CurrentAnswer = null;
             SaveAnswer(player);
-            await PushAdminAsync();
-            await PushPlayerAsync(player);
+            await PushChangeAsync(player);
             return null;
         }
         finally { _gate.Release(); }
@@ -436,6 +440,23 @@ public sealed partial class GameService
             catch (Exception ex) { _log.LogError(ex, "Ending the question early failed"); }
             finally { _gate.Release(); }
         });
+    }
+
+    /// <summary>
+    /// No projector: every phone also shows what the big screen shows (lobby, question picture, votes, standings, awards).
+    /// Takes effect at once on every screen. It stays as set for the next games until it is switched off (or the server restarts on a fresh lobby).
+    /// </summary>
+    public async Task SetPhoneModeAsync(bool on)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (_phoneMode == on) return;
+            _phoneMode = on;
+            SaveGame();
+            await PushAllAsync();
+        }
+        finally { _gate.Release(); }
     }
 
     /// <summary>The host ends the running question now (e.g. everyone says they're done): straight to the answer.</summary>
@@ -575,7 +596,8 @@ public sealed partial class GameService
                     GroupRightOrder = _groupRightOrder, AnswerSeq = _answerSeq, NextSeat = _nextSeat,
                     RevealJson = _reveal is null ? null : JsonSerializer.Serialize(_reveal, Json),
                     AwardsJson = _awards.Count == 0 ? null : JsonSerializer.Serialize(_awards, Json),
-                    QuizJson = _quizJson,
+                    QuizJson = _quizJson, PhoneMode = _phoneMode,
+                    CheersJson = _cheers.Count == 0 ? null : JsonSerializer.Serialize(_cheers, Json),
                     CreatedAt = _createdAt, StartedAt = _startedAt, FinishedAt = _finishedAt, ArchivedAt = DateTimeOffset.UtcNow
                 });
                 await _db.FlushAsync(CancellationToken.None);
@@ -623,6 +645,7 @@ public sealed partial class GameService
         _nextSeat = 1;
         _reveal = null;
         _awards = [];
+        _cheers = [];
         _pausedRemaining = null;
         _gameId = Guid.NewGuid();
         _createdAt = DateTimeOffset.UtcNow;
@@ -887,7 +910,9 @@ public sealed partial class GameService
         if (_questionIndex < 0 || _phase is Phase.Lobby or Phase.Countdown or Phase.Awards or Phase.Finished) return null;
         var q = CurrentQuestion;
         // While the question is being read, the answers stay secret on every screen.
-        if (_phase == Phase.Reading) return new PublicQuestion(q.Type, q.Text, q.Image, [], [], [], q.Unit, [], null, null, [], q.ImageOnPhones && q.Image is not null);
+        // Without a projector the phones are the only screen, so they always get the picture.
+        var imageOnPhones = (q.ImageOnPhones || _phoneMode) && q.Image is not null;
+        if (_phase == Phase.Reading) return new PublicQuestion(q.Type, q.Text, q.Image, [], [], [], q.Unit, [], null, null, [], imageOnPhones);
         var shuffled = q.Pieces > 0 && _groupRightOrder.Length == q.Pieces;
         return new PublicQuestion(
             q.Type, q.Text, q.Image, q.EffectiveOptions,
@@ -897,7 +922,23 @@ public sealed partial class GameService
             shuffled && q.Type == QuestionType.Ordering ? _groupRightOrder.Select(i => q.Items[i]).ToList() : [],
             q.TopLabel, q.BottomLabel,
             q.Type == QuestionType.MultipleChoice ? q.OptionImages : [],
-            q.ImageOnPhones && q.Image is not null);
+            imageOnPhones);
+    }
+
+    /// <summary>No projector: the big-screen content of the current phase, the same for every phone. Null when switched off.</summary>
+    private PhoneBoard? BuildBoard()
+    {
+        if (!_phoneMode) return null;
+        var answers = _phase is Phase.Reveal;
+        return new PhoneBoard(
+            _phase == Phase.Lobby ? _players.Values.OrderBy(p => p.Seat).Select(Summary).ToList() : [],
+            _players.Values.Count(p => p.CurrentAnswer is not null),
+            _players.Values.Count(p => p.Connected),
+            answers ? BuildPublicQuestion() : null,
+            answers ? _reveal : null,
+            _phase == Phase.Leaderboard ? Ordered().Select(Summary).ToList() : [],
+            _phase == Phase.Awards ? AwardViews() : [],
+            _phase == Phase.Finished ? CheerViews() : null);
     }
 
     private IReadOnlyList<AwardView> AwardViews() =>
@@ -920,10 +961,13 @@ public sealed partial class GameService
             _pausedRemaining is not null,
             _db.Enabled,
             _phase == Phase.Departments ? DepartmentResults() : null,
-            DepartmentPodium);
+            DepartmentPodium,
+            _phoneMode,
+            _phase == Phase.Finished ? CheerViews() : null,
+            _phase == Phase.Finished ? CheersInMs : 0);
     }
 
-    private PlayerView BuildPlayerView(PlayerState p)
+    private PlayerView BuildPlayerView(PlayerState p, PhoneBoard? board)
     {
         string? correctAnswer = null;
         if (_phase is Phase.Reveal or Phase.Leaderboard)
@@ -954,7 +998,11 @@ public sealed partial class GameService
             _pausedRemaining is not null,
             _phase == Phase.Finished ? Recap(p) : [],
             _phase == Phase.Finished ? Ordered().Select(Summary).ToList() : null,
-            _phase == Phase.Departments ? DepartmentResults() : null);
+            _phase == Phase.Departments ? DepartmentResults() : null,
+            board,
+            _phase == Phase.Finished ? MyCheers(p) : null,
+            _phase == Phase.Finished ? Math.Max(0, MaxCheersPerPlayer - _cheers.Count(c => c.PlayerId == p.Id)) : 0,
+            MaxCheerLength);
     }
 
     /// <summary>The player's answers next to the right ones, for the final phone screen.</summary>
@@ -986,12 +1034,26 @@ public sealed partial class GameService
 
     private Task PushAdminAsync() => _hub.Clients.Group(AdminsGroup).SendAsync("adminState", BuildAdminView());
 
-    private Task PushPlayerAsync(PlayerState p) =>
-        p.ConnectionId is null ? Task.CompletedTask : _hub.Clients.Client(p.ConnectionId).SendAsync("playerState", BuildPlayerView(p));
+    private Task PushPlayerAsync(PlayerState p) => PushPlayerAsync(p, BuildBoard());
+
+    private Task PushPlayerAsync(PlayerState p, PhoneBoard? board) =>
+        p.ConnectionId is null ? Task.CompletedTask : _hub.Clients.Client(p.ConnectionId).SendAsync("playerState", BuildPlayerView(p, board));
 
     private async Task PushAllAsync()
     {
         await PushAdminAsync();
-        foreach (var p in _players.Values) await PushPlayerAsync(p);
+        var board = BuildBoard();   // the same for every phone: build it once
+        foreach (var p in _players.Values) await PushPlayerAsync(p, board);
+    }
+
+    /// <summary>
+    /// One player changed something (joined, drew a face, answered…). Normally only the big screen and that player's phone
+    /// need to know; without a projector every phone shows the table (who's in, how many have answered), so all of them do.
+    /// </summary>
+    private async Task PushChangeAsync(PlayerState player)
+    {
+        if (_phoneMode) { await PushAllAsync(); return; }
+        await PushAdminAsync();
+        await PushPlayerAsync(player);
     }
 }

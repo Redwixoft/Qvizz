@@ -123,6 +123,9 @@ namespace Qvizz.Data.Migrations
                     b.Property<string>("AwardsJson")
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("CheersJson")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -149,6 +152,9 @@ namespace Qvizz.Data.Migrations
 
                     b.Property<int>("PhaseLengthMs")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("PhoneMode")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("QuestionIndex")
                         .HasColumnType("integer");

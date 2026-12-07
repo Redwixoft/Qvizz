@@ -33,11 +33,22 @@
       return;
     }
     if (e.target.closest('#togglePlayers')) { showPlayers = !showPlayers; render(); return; }
+    if (e.target.closest('.phone-mode')) return;   // the checkbox: handled on change
+    const hide = e.target.closest('[data-hide-cheer]');
+    if (hide) {
+      if (confirm(`Take down ${hide.dataset.name}'s cheer? It disappears from every screen.`)) call('HideCheer', hide.dataset.hideCheer);
+      return;
+    }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
     b.disabled = true;
     call(b.dataset.act);
+  });
+
+  // No projector: the phones show everything too (applies at once on every screen)
+  app.addEventListener('change', e => {
+    if (e.target.matches('[data-phone-mode]')) call('SetPhoneMode', e.target.checked);
   });
 
   conn.on('adminState', s => { state = s; render(); });
@@ -89,7 +100,20 @@
     }
     if (s.phase === 'Departments') return `<ol class="top">${(s.departmentResults || []).slice(0, 3).map(d => `<li><span class="dept-dot" style="background:${esc(d.color)}"></span><span>${esc(d.name)}</span><b class="num">${d.average.toFixed(2)}</b></li>`).join('')}</ol>`;
     if (s.phase === 'Awards') return `<p class="sub">${s.awards.length} award${s.awards.length === 1 ? '' : 's'} on the big screen</p>`;
-    return `<p class="sub">Players are joining. Start when everyone is in.</p>`;
+    return `<p class="sub">Players are joining. Start when everyone is in.</p>${Qvizz.phoneModeToggle(s.phoneMode)}`;
+  }
+
+  // Game over: the players' cheers, newest first, each with a button to take it off every screen.
+  function cheers(s) {
+    const list = [...(s.cheers || [])].reverse();
+    const when = s.cheersInMs > 0 ? `on the big screen in ${Math.ceil(s.cheersInMs / 60000)} min` : 'on the big screen now';
+    return `<section class="panel remote-card remote-cheers">
+      <h2>Cheers <span class="num">${list.length}</span></h2>
+      <p class="sub">${list.length ? `Players' messages, ${s.phoneMode ? 'on every phone' : when}.` : 'Players can send up to 3 short messages from their phones.'}</p>
+      ${list.length ? `<ul>${list.map(c => `
+        <li>${face(c.player)}<div><b class="nm">${esc(c.player.nickname)}</b><span>${esc(c.text)}</span></div>
+          <button type="button" data-hide-cheer="${c.id}" data-name="${esc(c.player.nickname)}">Take down</button></li>`).join('')}</ul>` : ''}
+    </section>`;
   }
 
   function render() {
@@ -107,6 +131,7 @@
       <button class="btn plastic big ${p.cls || ''}" data-act="${p.act}" ${p.disabled ? 'disabled' : ''} ${p.confirm ? `data-confirm="${esc(p.confirm)}"` : ''}>${p.label}</button>
       ${s.phase === 'Question' ? `<button class="btn light plastic" data-act="EndQuestion"
         data-confirm="End this question now? Answers given so far are scored and the answer is shown.">End question now</button>` : ''}
+      ${s.phase === 'Finished' ? cheers(s) : ''}
       <button class="btn light plastic" id="togglePlayers" type="button">${showPlayers ? 'Hide players' : `Players (${players.length})`}</button>
       ${showPlayers ? `<ul class="remote-players">${players.map(pl => `
         <li class="${pl.connected ? '' : 'offline'}">${face(pl)}<span class="nm">${esc(pl.nickname)}</span><span class="num">${fmt(pl.score)}</span>

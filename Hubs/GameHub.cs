@@ -32,6 +32,10 @@ public sealed class GameHub(GameService game, IConfiguration config) : Hub
     public Task Pause() => RequireAdmin() ? game.PauseAsync() : Task.CompletedTask;
     public Task Resume() => RequireAdmin() ? game.ResumeAsync() : Task.CompletedTask;
     public Task EndQuestion() => RequireAdmin() ? game.EndQuestionNowAsync() : Task.CompletedTask;
+    /// <summary>No projector: show everything on the players' phones too. Takes effect on every screen at once.</summary>
+    public Task SetPhoneMode(bool on) => RequireAdmin() ? game.SetPhoneModeAsync(on) : Task.CompletedTask;
+    /// <summary>Takes a player's cheer off every screen (e.g. not office-safe).</summary>
+    public Task HideCheer(Guid id) => RequireAdmin() ? game.HideCheerAsync(id) : Task.CompletedTask;
 
     // Old games: the list, and everything about one of them (standings, every answer, awards).
     public Task<IReadOnlyList<HistoryGameSummary>> ListGames() =>
@@ -58,6 +62,8 @@ public sealed class GameHub(GameService game, IConfiguration config) : Hub
     public Task<string?> SetDepartment(string? department) => game.SetDepartmentAsync(Context.ConnectionId, department);
     /// <summary>After the game: this player's answers and ladder next to another player's.</summary>
     public Task<CompareView?> Compare(Guid otherId) => game.CompareAsync(Context.ConnectionId, otherId);
+    /// <summary>After the game: a short message for the big screen. Returns an error to show, or null.</summary>
+    public Task<string?> SendCheer(string text) => game.SendCheerAsync(Context.ConnectionId, text);
     public Task<string?> AnswerChoice(int choice) => game.AnswerChoiceAsync(Context.ConnectionId, choice);
     public Task<string?> AnswerGrouping(int[] order) => game.AnswerGroupingAsync(Context.ConnectionId, order);
     public Task<string?> AnswerNumber(double? number) => game.AnswerNumberAsync(Context.ConnectionId, number);

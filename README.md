@@ -6,6 +6,18 @@ A Kahoot-style quiz for friends. ASP.NET Core (.NET 10) + SignalR + EF Core / Po
 - `/game`: player screen for phones.
 - `/host`: host remote for your phone (same password as `/admin`): start, pause / resume, next, remove players, new game. Use it while the big screen shows `/admin`.
 
+**No projector?** Tick "No projector" in the lobby (presenter screen or host remote; off by default). Every phone then
+also shows what the big screen would: who's at the table, the question picture, how many have answered, the votes /
+right answer / explanation, the full standings and every award. It applies at once on all screens and stays on for
+the next games until you untick it (it is saved with the game, so a restart keeps it).
+
+**Cheers.** Once the final podium is up, every phone gets a "Cheer the table" box: up to 3 messages per player,
+100 characters each. The podium has the big screen to itself for 2 minutes (`Game:CheersDelaySeconds`); after that,
+as soon as there is a cheer, the podium shrinks into the middle and the cheers lie around it as paper slips. At most
+20 are shown at once: a new cheer replaces the one that has been up longest, and every 10 seconds another one rotates
+in, so everyone's gets seen. Hover a slip on the presenter screen (or use the list on the host remote) to take one
+down; it disappears from every screen. Without a projector, the phones list all cheers under the composer.
+
 ## Run
 
 ```bash
@@ -21,6 +33,7 @@ The app listens on `http://0.0.0.0:5080`, so phones on the same Wi-Fi can open `
 | `Admin:Password` | appsettings.json / env `Admin__Password` | `qvizz-admin` |
 | `ConnectionStrings:Qvizz` | user-secrets / env `ConnectionStrings__Qvizz` | empty = in memory only (lost on restart) |
 | `Game:CountdownSeconds` / `QuestionSeconds` / `GroupingSeconds` | appsettings.json | 5 / 30 / 45 |
+| `Game:CheersDelaySeconds` | appsettings.json | 120 (how long the podium stays on its own before cheers appear) |
 | `Game:PublicUrl` | appsettings.json / env `Game__PublicUrl` | empty = the address the presenter page is opened on, + `/game` |
 
 Neon connection string for local runs (kept out of source control). Use the ".NET" format Neon shows

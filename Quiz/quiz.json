@@ -224,8 +224,7 @@
       "type": "ClosestNumber",
       "text": "What was the price of Bitcoin in USD today at 8 am?",
       "image": "/images/btcs-christmas-quiz/bitcoin.jpg",
-      // TODO: 58123 is only a placeholder - fill in the real price on the day of the quiz.
-      "correctNumber": 58123,
+      "correctNumber": 48279,
       "unit": "USD"
     }
   ]

@@ -17,12 +17,17 @@ downloads every picture a phone would show (answer pictures, grouping pictures, 
 after a random "thinking" time. Sometimes they change their mind, and now and then one skips a question.
 When you start a new game from the admin page, they join the new game by themselves.
 
+After the game, on the final podium, about 7 in 10 bots send 1 to 3 cheers at random moments over the first 3 minutes,
+from a short "GG!" up to a full 100-character message. With 40 bots that is more than the 20 the big screen shows at once,
+so you also see the hold (the podium alone for 2 minutes), new cheers arriving, and the rotation every 10 seconds.
+
 ## Keys while it runs
 
 | Key | What it does |
 |-----|--------------|
 | `D` | Drop 5 random bots, like phones losing Wi-Fi. They come back after 2-8 seconds as the same player. |
 | `A` | Add 5 more bots. |
+| `C` | 5 random bots send a cheer right now (only on the final podium, while they have cheers left). |
 | `Q` | Quit. All bots leave. |
 
 ## What to look for
@@ -32,6 +37,7 @@ When you start a new game from the admin page, they join the new game by themsel
   All bots download from your one PC, so this is a little harsher than real phones.
 - **Answered now** climbs to about 40 during each question.
 - After pressing `D`, the dropped bots say "back in the game" and keep their score.
+- **Cheers sent** climbs after the game; **cheer errors** should stay at 0.
 - On the host screen: 40 players, the leaderboard, and the speed of moving to the next question.
 - In Railway: CPU and memory on the service while the bots play.
 

@@ -24,6 +24,10 @@ public sealed class GameEntity
     public string? QuizJson { get; set; }
     /// <summary>When the host paused the timer: how much time was left. Null when running.</summary>
     public int? PausedRemainingMs { get; set; }
+    /// <summary>No projector: the phones show everything the big screen shows.</summary>
+    public bool PhoneMode { get; set; }
+    /// <summary>The players' cheers after the game (list of Cheer as JSON), so a restart keeps them and the archive has them.</summary>
+    public string? CheersJson { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }

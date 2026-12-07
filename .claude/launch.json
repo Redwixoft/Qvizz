@@ -8,6 +8,12 @@
       "port": 5080
     },
     {
+      "name": "qvizz-memory",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "C:/IT/Qvizz/Qvizz.csproj", "--", "--Game:QuestionSeconds=20", "--Game:GroupingSeconds=20", "--ConnectionStrings:Qvizz="],
+      "port": 5080
+    },
+    {
       "name": "mocks",
       "runtimeExecutable": "node",
       "runtimeArgs": ["C:/Users/tpaul/AppData/Local/Temp/claude/d902d2db8ceeab7e/87e532f8-61d0-4c00-a362-71ed822066c1/scratchpad/serve-mocks.js", "C:/IT/Qvizz/.impeccable/mocks/screens", "5090"],

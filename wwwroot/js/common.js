@@ -102,7 +102,7 @@ const Qvizz = (() => {
    * own line shrinks a little more (to 45%), and only then may break inside the word.
    * The elements must be single-line with overflow hidden (see "player names" in app.css) so overflow can be measured.
    */
-  const NAMES = '.piece.slot > b, .piece.tag > span, .sheet .nm-text, .place .nm, .award .nm, .trade .p b, .closest b, .players-panel .nm, .me .n, .remote-players .nm';
+  const NAMES = '.cheer .who .nm, .piece.slot > b, .piece.tag > span, .sheet .nm-text, .place .nm, .award .nm, .trade .p b, .closest b, .players-panel .nm, .me .n, .remote-players .nm';
   const fitted = new Set();   // every screen area that shows names, re-fitted when fonts load or the window changes
   let refitQueued = false;
   function refitAll() {
@@ -138,5 +138,11 @@ const Qvizz = (() => {
     }
   }
 
-  return { LETTERS, PLAYER_COLOURS, colourOf, esc, $, face, item, optClass, fmt, ICON, move, Countdown, renderTimer, connect, toast, fitNames };
+  /** Lobby switch on the presenter screen and the host remote: no projector, so the phones show everything. */
+  const phoneModeToggle = on => `<label class="phone-mode ${on ? 'on' : ''}">
+      <input type="checkbox" data-phone-mode ${on ? 'checked' : ''}>
+      <span><b>No projector</b><small>Show everything on the players' phones</small></span>
+    </label>`;
+
+  return { phoneModeToggle, LETTERS, PLAYER_COLOURS, colourOf, esc, $, face, item, optClass, fmt, ICON, move, Countdown, renderTimer, connect, toast, fitNames };
 })();

@@ -438,7 +438,7 @@ input { font: inherit; }
 .remote-card .top { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .remote-card .top li { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; }
 .remote-card .top .face { width: 36px; height: 36px; border-width: 3px; }
-.remote-card .top span { flex: 1; }
+.remote-card .top li > span:not(.face):not(.hatted) { flex: 1; }
 .btn.big { font-size: 28px; padding: 26px 20px 32px; }
 .btn.quiet { font-size: 15px; padding: 10px 14px 14px; opacity: .85; }
 .remote-players { list-style: none; padding: 0; margin: 0; background: var(--card); border-radius: 18px; padding: 6px 12px; }
@@ -986,3 +986,161 @@ input { font: inherit; }
 .cmp-list li.win-b .cmp-side:last-child { box-shadow: 0 0 0 3px var(--cb); }
 .cmp-list .cq-right { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .cmp-list .cq-right b { color: var(--ink); }
+
+/* ---------- no projector ("phone mode"): the big-screen content on the phones ---------- */
+/* the switch, in the lobby of the presenter screen and the host remote */
+.phone-mode { display: flex; align-items: center; gap: 12px; background: var(--card); color: var(--ink); border-radius: 14px; padding: 10px 14px; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,.2); text-align: left; }
+.phone-mode input { flex: none; width: 24px; height: 24px; accent-color: var(--green); cursor: pointer; }
+.phone-mode span { display: flex; flex-direction: column; gap: 1px; }
+.phone-mode b { font-size: 17px; font-weight: 800; }
+.phone-mode small { font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.phone-mode.on { box-shadow: 0 0 0 3px var(--green), 0 4px 0 rgba(0,0,0,.2); }
+.remote-card .phone-mode { box-shadow: none; background: var(--track); }
+.remote-card .phone-mode.on { box-shadow: 0 0 0 3px var(--green); }
+
+/* phones */
+.board-card { width: 100%; background: var(--card); color: var(--ink); border-radius: 22px; padding: 16px 14px 14px; box-shadow: 0 10px 18px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 10px; text-align: left; animation: rise .5s var(--ease-out); }
+.board-card h3 { font-size: 19px; font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.board-card h3 .num { font-family: var(--num); background: var(--gold); border-radius: 8px; padding: 0 8px; margin-left: 4px; }
+.board-card .qpic { box-shadow: none; border: 2px solid var(--track); }
+.board-meta { font-size: 15px; font-weight: 600; color: var(--ink-soft); line-height: 1.35; }
+.board-meta b { color: var(--ink); font-family: var(--num); }
+.board-why { font-size: 15px; font-weight: 600; line-height: 1.4; background: var(--track); border-radius: 12px; padding: 10px 12px; }
+.board-why span { display: inline-block; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; background: var(--ink); color: #fff; border-radius: 6px; padding: 2px 7px; margin-right: 8px; vertical-align: 1px; }
+
+.board-table { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 6px; }
+.board-table li { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; min-width: 0; }
+.board-table .face { width: 52px; height: 52px; border-width: 3px; }
+.board-table .hat { display: none; }
+.board-table .nm { font-size: 14px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.board-table small { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.board-table li.offline { opacity: .45; }
+.board-table li.me-row .nm { background: var(--gold); border-radius: 6px; padding: 0 5px; }
+
+.board-count { align-self: center; color: #fff; font-size: 17px; font-weight: 600; }
+.board-count b { color: var(--gold); font-size: 20px; }
+
+.board-votes, .board-pairs, .board-order, .board-closest { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.board-votes li { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; background: var(--track); border-radius: 12px; padding: 8px 12px 8px 8px; font-size: 16px; font-weight: 700; isolation: isolate; }
+.board-votes li::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); background: #e3ddcf; z-index: -1; }
+.board-votes li.win { background: #e6f4e9; box-shadow: inset 0 0 0 3px var(--up); }
+.board-votes li.win::before { background: #c4e6cb; }
+.board-votes li.out { color: var(--ink-soft); }
+.board-votes .ans-tok { flex: none; color: #fff; font-size: 15px; }
+.board-votes .ans-tok svg { width: 16px; height: 16px; }
+.board-votes .opic { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+.board-votes .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.board-votes .num { flex: none; font-size: 18px; }
+
+.board-pairs li { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; background: var(--track); border-radius: 12px; padding: 8px 10px; font-size: 15px; font-weight: 700; }
+.board-pairs i { font-style: normal; color: var(--up); font-weight: 800; }
+.board-pairs img, .board-order img { display: block; max-width: 100%; max-height: 60px; border-radius: 6px; }
+.board-ends { font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+.board-order li { display: flex; align-items: center; gap: 10px; background: #e6f4e9; border-radius: 12px; padding: 8px 10px; font-size: 15px; font-weight: 700; }
+.board-order li > b { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--up); color: #fff; font-size: 14px; }
+.board-order li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.board-order em { font-style: normal; font-size: 14px; color: var(--ink-soft); }
+
+.board-number { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.board-number b { font-size: 48px; line-height: 1; }
+.board-number span { font-size: 20px; font-weight: 700; color: var(--ink-soft); }
+.board-closest li { display: flex; align-items: center; gap: 10px; background: var(--track); border-radius: 12px; padding: 6px 10px 6px 6px; font-size: 15px; font-weight: 700; }
+.board-closest li:first-child { background: #fff3cc; }
+.board-closest .face { width: 34px; height: 34px; border-width: 3px; }
+.board-closest .hat { display: none; }
+.board-closest span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.board-closest em { font-style: normal; font-size: 14px; color: var(--up); }
+
+.board-standings h3 small { font-size: 14px; font-weight: 600; color: var(--ink-soft); margin-left: 6px; }
+.board-standings li { grid-template-columns: 2.2ch 36px 1fr auto auto; }
+.board-standings .chip { grid-column: auto; grid-row: auto; font-size: 14px; }
+.board-standings .chip.zero { opacity: .45; }
+.board-standings .mv { display: inline-flex; align-items: center; gap: 2px; font-family: var(--num); font-size: 13px; color: #fff; border-radius: 6px; padding: 1px 5px; vertical-align: 1px; }
+.board-standings .mv.up { background: var(--up); } .board-standings .mv.down { background: var(--down); }
+.board-standings .mv svg { width: 11px; height: 11px; }
+
+.board-awards .my-award { display: flex; align-items: center; gap: 12px; animation: rise .5s var(--ease-out) both; }
+.board-awards .my-award .face { flex: none; width: 54px; height: 54px; }
+.board-awards .my-award > div { min-width: 0; }
+.board-awards .my-award .who { display: block; font-size: 18px; font-weight: 800; color: var(--ink); }
+.board-awards .my-award.mine { box-shadow: 0 0 0 4px var(--gold); }
+/* presenter: beside the Start button in the lobby */
+.join-center .start-row { display: flex; align-items: center; gap: 14px; }
+.join-center .start-row .phone-mode { padding: 8px 12px; max-width: 210px; }
+.join-center .start-row .phone-mode b { font-size: 18px; }
+.join-center .start-row .phone-mode small { font-size: 14px; line-height: 1.2; }
+
+/* ---------- cheers: players' messages after the game ---------- */
+/* big screen: the podium shrinks into the middle column (where the QR code stood in the lobby) and the slips lie around it */
+.finale .podium-title, .finale .podium, .finale .rest { transition: transform .9s var(--ease-out), top .9s var(--ease-out), bottom .9s var(--ease-out), left .9s var(--ease-out), right .9s var(--ease-out), font-size .9s var(--ease-out); }
+.finale.with-cheers .podium-title { left: 470px; right: 470px; top: 30px; font-size: 46px; line-height: 1.04; }
+.finale.with-cheers .podium { bottom: 452px; transform: translateX(-50%) scale(.52); transform-origin: 50% 100%; }
+.finale.with-cheers .rest { left: 470px; right: 470px; top: 470px; bottom: auto; padding: 0; flex-direction: column; align-items: center; gap: 8px; animation: rise .6s var(--ease-out) both; }
+.finale.with-cheers .rest .pos { max-width: 100%; }
+
+.cheer-wall { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.cheer { position: absolute; pointer-events: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 16px; background: var(--card); color: var(--ink); border-radius: 18px;
+  box-shadow: 0 18px 34px rgba(0,0,0,.32); transform: rotate(var(--tilt, 0deg));
+  transition: opacity .45s var(--ease-out), transform .45s var(--ease-out), left .6s var(--ease-out), top .6s var(--ease-out), box-shadow .6s; animation: cheer-in .6s var(--ease-out) backwards; }
+.cheer.out { opacity: 0; transform: rotate(var(--tilt, 0deg)) translateY(10px) scale(.94); }
+.cheer.new { box-shadow: 0 0 0 5px var(--gold), 0 18px 34px rgba(0,0,0,.32); }
+@keyframes cheer-in { from { opacity: 0; transform: rotate(var(--tilt, 0deg)) translateY(18px) scale(.92); } }
+.cheer .who { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; padding-right: 22px; }
+.cheer .face { width: 44px; height: 44px; border-width: 4px; }
+.cheer .hat { display: none; }
+.cheer .who .nm { font-size: 20px; font-weight: 800; min-width: 0; overflow: hidden; white-space: nowrap; }
+.cheer .txt { flex: 1; min-height: 0; overflow: hidden; font-weight: 800; line-height: 1.14; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: pretty; }
+.cheer .kick { top: 8px; right: 8px; }
+.cheer:hover .kick, .cheer:focus-within .kick { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .finale .podium-title, .finale .podium, .finale .rest, .cheer { transition: none; animation: none; }
+}
+
+/* phone: the composer under the final result */
+.cheer-box { width: 100%; background: var(--card); color: var(--ink); border-radius: 22px; padding: 18px 16px 16px; box-shadow: 0 10px 18px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.cheer-box h3 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.cheer-box > p { font-size: 16px; font-weight: 600; color: var(--ink-soft); line-height: 1.35; margin-top: -4px; }
+.cheer-box form { display: flex; flex-direction: column; gap: 10px; }
+.cheer-box form[hidden] { display: none; }
+.cheer-box textarea { width: 100%; font: inherit; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--ink); background: var(--track); border: 3px solid var(--track-line); border-radius: 14px; padding: 12px 14px; resize: none; caret-color: var(--red); }
+.cheer-box textarea::placeholder { color: #8a8fa3; }
+.cheer-box textarea:focus { outline: none; border-color: var(--ink); }
+.cheer-row { display: flex; align-items: center; gap: 12px; }
+.cheer-count { font-family: var(--num); font-size: 15px; font-weight: 800; color: var(--ink-soft); }
+.cheer-left { flex: 1; font-size: 15px; font-weight: 600; color: var(--ink-soft); }
+.cheer-row .btn { font-size: 20px; padding: 10px 24px 16px; }
+.cheer-row .btn:disabled { opacity: .55; }
+.cheer-box .error { color: var(--down); font-size: 15px; font-weight: 600; }
+.cheer-box .error:empty { display: none; }
+.cheer-done { font-size: 17px; font-weight: 800; color: var(--up); }
+.cheer-done[hidden] { display: none; }
+.my-cheers { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.my-cheers:empty { display: none; }
+.my-cheers li { background: var(--track); border-radius: 12px; padding: 8px 12px; font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.my-cheers li.gone { color: var(--ink-soft); }
+.my-cheers li.gone .t { text-decoration: line-through; }
+.my-cheers li small { display: block; font-size: 13px; font-weight: 800; color: var(--down); margin-top: 2px; }
+
+/* phone, no projector: everyone's cheers, newest first */
+.cheer-wall-phone[hidden] { display: none; }
+.cheer-wall-phone li { grid-template-columns: 36px 1fr; gap: 2px 10px; padding: 10px 2px; align-items: center; }
+.cheer-wall-phone .face { width: 36px; height: 36px; border-width: 3px; grid-row: span 2; align-self: start; }
+.cheer-wall-phone .hat { display: none; }
+.cheer-wall-phone .nm { font-size: 15px; font-weight: 800; color: var(--ink-soft); }
+.cheer-wall-phone p { grid-column: 2; font-size: 18px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.cheer-wall-phone li.me-row { background: #fff8e1; border-radius: 12px; padding-left: 8px; padding-right: 8px; }
+
+/* host remote: the cheers with a take-down button */
+.remote-cheers h2 .num { font-family: var(--num); background: var(--gold); border-radius: 8px; padding: 0 8px; font-size: 18px; vertical-align: 2px; }
+.remote-cheers ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.remote-cheers li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid #eee9de; }
+.remote-cheers .face { width: 34px; height: 34px; border-width: 3px; }
+.remote-cheers li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.remote-cheers .nm { font-size: 14px; font-weight: 800; color: var(--ink-soft); }
+.remote-cheers li > div span { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.remote-cheers button { flex: none; color: var(--down); font-weight: 800; font-size: 14px; padding: 6px 8px; border-radius: 8px; }
+/* a full table: smaller slips get a slimmer face-and-name line */
+.cheer.compact { padding: 10px 12px 12px; gap: 6px; }
+.cheer.compact .face { width: 30px; height: 30px; border-width: 3px; }
+.cheer.compact .who { gap: 8px; }
+.cheer.compact .who .nm { font-size: 16px; }

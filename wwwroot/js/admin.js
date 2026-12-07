@@ -55,11 +55,20 @@
       if (confirm(`Remove ${kick.dataset.name} from the game? They can join again under another name.`)) call('KickPlayer', kick.dataset.kick);
       return;
     }
+    const hide = e.target.closest('[data-hide-cheer]');
+    if (hide) {
+      if (confirm(`Take down ${hide.dataset.name}'s cheer? It disappears from every screen.`)) call('HideCheer', hide.dataset.hideCheer);
+      return;
+    }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
     b.disabled = true;
     call(b.dataset.act);
+  });
+  // No projector: the phones show everything too (applies at once on every screen)
+  document.addEventListener('change', e => {
+    if (e.target.matches('[data-phone-mode]')) call('SetPhoneMode', e.target.checked);
   });
   $('#resetBtn').onclick = () => {
     if (confirm('End this game and open a new lobby? Everyone has to join again. This game is kept in the archive.')) call('NewGame');
@@ -97,6 +106,7 @@
     if (key === renderedKey && s.phase !== 'Lobby') {
       const meta = $('#answered');
       if (meta && s.phase === 'Question') meta.innerHTML = lockedText(s);
+      Cheers.sync(s);
       return;
     }
     renderedKey = key;
@@ -118,6 +128,8 @@
       case 'Finished': stage.innerHTML = Festive.stage('podium') + podium(s); break;
     }
     fitNames();
+    Cheers.reset();   // the stage was rebuilt: the cheer slips go with it
+    Cheers.sync(s);
     // Host paused the timer: freeze the clock and say so on the big screen.
     if (s.paused && (s.phase === 'Question' || s.phase === 'Countdown' || s.phase === 'Reading')) {
       countdown.stop();
@@ -180,11 +192,14 @@
           <h2>Scan to join</h2>
           <div class="qr">${qrSvg(joinUrl)}</div>
           <div class="url ${shown.length > 30 ? 'long' : ''}">${esc(shown).replace(/([./])/g, '$1<wbr>')}</div>
-          <p class="steps">Pick a nickname, draw your face, watch this screen.</p>
+          <p class="steps">Pick a nickname, draw your face, ${s.phoneMode ? 'play along on your phone' : 'watch this screen'}.</p>
         </div>
         <div class="row-actions">
           <div class="count"><b>${n}</b>player${n === 1 ? '' : 's'} at the table</div>
-          <button class="btn start plastic" data-act="StartQuiz" ${n ? '' : 'disabled'}>Start the game</button>
+          <div class="start-row">
+            <button class="btn start plastic" data-act="StartQuiz" ${n ? '' : 'disabled'}>Start the game</button>
+            ${Qvizz.phoneModeToggle(s.phoneMode)}
+          </div>
         </div>
       </div>
       ${pieces}
@@ -488,13 +503,157 @@
     const rest = s.players.slice(3, 10).map(p =>
       `<span class="pos"><span class="rk">${p.rank}</span>${face(p)}${esc(p.nickname)} <span class="num">${fmt(p.score)}</span></span>`).join('')
       + (s.players.length > 10 ? `<button type="button" class="pos more" data-hist="open:full">+${s.players.length - 10} more · all players</button>` : '');
-    return `<div class="lobby">
+    return `<div class="lobby finale">
       <div class="podium-title">${title}</div>
       <div class="podium">${place(second, 'p2')}${place(first, 'p1')}${place(third, 'p3')}</div>
       <div class="rest">${rest}</div>
+      <div class="cheer-wall" id="cheerWall" aria-live="polite" aria-label="Cheers from the players"></div>
     </div>`;
   }
 
+  // ----- cheers: the players' messages, pinned around the final podium like slips of paper -----
+  // The podium has the screen to itself for a while (the server says how long: cheersInMs); then, once there is at
+  // least one cheer, it shrinks into the middle column and the slips are laid on both sides of it.
+  // At most 20 are on the table. A new cheer takes the place of the one that has been up longest, and every
+  // 10 seconds the longest-shown slip makes way for one that hasn't been up (or has waited longest), so all of them get seen.
+  const Cheers = (() => {
+    const MAX = 20, ROTATE_MS = 10000, FADE_MS = 450;
+    const AREA = { left: 40, right: 990, width: 410, top: 40, height: 820, gap: 18 };
+    let slots = [];             // [{ id, el, since }]
+    let list = [];              // the visible cheers from the server, oldest first
+    let known = new Set();      // every cheer id seen so far
+    let fresh = [];             // ids that arrived since the last sync, waiting for a slip
+    let lastShown = new Map();  // id -> when it was last taken off the table
+    let rotator = null, waiting = null;
+
+    function reset() {
+      slots = []; list = []; known = new Set(); fresh = []; lastShown = new Map();
+      clearInterval(rotator); rotator = null;
+      clearTimeout(waiting); waiting = null;
+    }
+
+    function sync(s) {
+      const wall = $('#cheerWall');
+      if (s.phase !== 'Finished' || !wall) { reset(); return; }
+      clearTimeout(waiting);
+      if (s.cheersInMs > 0) {   // the podium's moment: come back when it's over
+        waiting = setTimeout(() => state && sync({ ...state, cheersInMs: 0 }), s.cheersInMs + 50);
+        return;
+      }
+      list = s.cheers || [];
+      const byId = new Map(list.map(c => [c.id, c]));
+      for (const c of list) if (!known.has(c.id)) { known.add(c.id); fresh.push(c.id); }
+      fresh = fresh.filter(id => byId.has(id));
+      // taken down by the host: off the table at once
+      const before = slots.length;
+      slots = slots.filter(sl => byId.has(sl.id) || (sl.el.remove(), false));
+
+      wall.closest('.finale').classList.toggle('with-cheers', list.length > 0);
+      const target = Math.min(MAX, list.length);
+      const grew = slots.length < target;
+      while (slots.length < target) {
+        const c = byId.get(next());
+        const el = slip(c);
+        wall.append(el);
+        slots.push({ id: c.id, el, since: Date.now() });
+      }
+      // more newcomers than room: each takes the place of the slip that has been up longest
+      while (fresh.length) {
+        const id = fresh.shift();
+        if (!slots.some(sl => sl.id === id)) swap(oldest(), byId.get(id), true);
+      }
+      if (grew || before !== slots.length) layout();
+
+      if (list.length > MAX && !rotator) rotator = setInterval(rotate, ROTATE_MS);
+      if (list.length <= MAX && rotator) { clearInterval(rotator); rotator = null; }
+    }
+
+    // The next cheer to put up: a newcomer first, otherwise the one off the table longest (never shown counts as longest).
+    function next() {
+      while (fresh.length) { const id = fresh.shift(); if (!slots.some(sl => sl.id === id)) return id; }
+      const off = list.filter(c => !slots.some(sl => sl.id === c.id));
+      off.sort((a, b) => (lastShown.get(a.id) ?? -1) - (lastShown.get(b.id) ?? -1));
+      return off[0]?.id;
+    }
+    const oldest = () => slots.reduce((a, b) => (b.since < a.since ? b : a));
+
+    function rotate() {
+      const id = next();
+      if (id) swap(oldest(), list.find(c => c.id === id), false);
+    }
+
+    // The slip fades out, takes the new message, is fitted, and fades back in.
+    function swap(sl, c, isNew) {
+      if (!sl || !c) return;
+      lastShown.set(sl.id, Date.now());
+      sl.id = c.id;
+      sl.since = Date.now();
+      sl.el.classList.add('out');
+      setTimeout(() => {
+        sl.el.innerHTML = slipInner(c);
+        sl.el.classList.remove('out');
+        sl.el.classList.toggle('new', isNew);
+        if (isNew) settle(sl.el);
+        Qvizz.fitNames(sl.el);
+        fitText(sl.el);
+      }, FADE_MS);
+    }
+    // a just-arrived cheer wears the gold ring for a few seconds
+    const settle = el => setTimeout(() => el.classList.remove('new'), 6000);
+
+    const slipInner = c => `
+      <div class="who">${face(c.player)}<b class="nm">${esc(c.player.nickname)}</b></div>
+      <p class="txt">${esc(c.text)}</p>
+      <button type="button" class="kick" data-hide-cheer="${c.id}" data-name="${esc(c.player.nickname)}" aria-label="Take down ${esc(c.player.nickname)}'s cheer">${ICON.cross('#14213d')}</button>`;
+
+    function slip(c) {
+      const el = document.createElement('div');
+      el.className = 'cheer new';
+      el.innerHTML = slipInner(c);
+      settle(el);
+      return el;
+    }
+
+    // Slips stand in one or two columns on each side of the podium, alternating left and right, sized to how many there are.
+    function layout() {
+      const n = slots.length;
+      if (!n) return;
+      const perSide = Math.ceil(n / 2);
+      const cols = perSide <= 3 ? 1 : 2;
+      const rows = Math.ceil(perSide / cols);
+      const w = (AREA.width - (cols - 1) * AREA.gap) / cols;
+      const h = Math.min(250, (AREA.height - (rows - 1) * AREA.gap) / rows);
+      const top = AREA.top + (AREA.height - (rows * h + (rows - 1) * AREA.gap)) / 2;
+      slots.forEach((sl, i) => {
+        const side = i % 2, j = Math.floor(i / 2);
+        // the column next to the podium fills first
+        const col = cols === 1 ? 0 : side === 0 ? 1 - (j % 2) : j % 2;
+        const row = Math.floor(j / cols);
+        const x = (side === 0 ? AREA.left : AREA.right) + col * (w + AREA.gap);
+        Object.assign(sl.el.style, {
+          left: x + 'px', top: top + row * (h + AREA.gap) + 'px', width: w + 'px', height: h + 'px'
+        });
+        sl.el.style.setProperty('--tilt', ((wobble(i + 7) - .5) * 5).toFixed(2) + 'deg');
+        // small slips (a full table): a slimmer face-and-name line leaves the message the room it needs
+        sl.el.classList.toggle('compact', h < 190);
+        Qvizz.fitNames(sl.el);
+        fitText(sl.el);
+      });
+    }
+
+    // The message is never cut off: start big (a short cheer stays big) and step down only until it fits the slip.
+    function fitText(el) {
+      const p = el.querySelector('.txt');
+      if (!p || !el.getClientRects().length) return;
+      let size = Math.min(44, Math.round(el.clientHeight / 3.2));
+      p.style.fontSize = size + 'px';
+      const over = () => p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1;
+      // 11px is the floor: only a full table of 100-character cheers gets near it, and smaller beats cut off
+      while (size > 11 && over()) p.style.fontSize = --size + 'px';
+    }
+
+    return { sync, reset };
+  })();
   // ----- department podium: the top 3 departments by average points per player -----
   function departmentPodium(s) {
     const list = s.departmentResults || [];

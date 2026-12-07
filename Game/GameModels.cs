@@ -158,7 +158,13 @@ public sealed record AdminView(
     /// <summary>Department ranking, during the department podium.</summary>
     IReadOnlyList<DepartmentResult>? DepartmentResults = null,
     /// <summary>Whether the department podium comes before the final podium (enough departments have players).</summary>
-    bool DepartmentPodium = false);
+    bool DepartmentPodium = false,
+    /// <summary>No projector: everything the big screen shows also goes to the players' phones.</summary>
+    bool PhoneMode = false,
+    /// <summary>Game over: the players' cheers (hidden ones left out), oldest first.</summary>
+    IReadOnlyList<CheerView>? Cheers = null,
+    /// <summary>Game over: how long the podium stays on its own before the cheers join it (0 = now).</summary>
+    int CheersInMs = 0);
 
 public sealed record PlayerView(
     Phase Phase,
@@ -182,7 +188,42 @@ public sealed record PlayerView(
     IReadOnlyList<RecapItem> Recap,
     /// <summary>Everyone's final place, for the phones when the game is over.</summary>
     IReadOnlyList<PlayerSummary>? FinalStandings = null,
-    IReadOnlyList<DepartmentResult>? DepartmentResults = null);
+    IReadOnlyList<DepartmentResult>? DepartmentResults = null,
+    /// <summary>No projector: the big-screen content for this phase, shown on the phone too. Null when switched off.</summary>
+    PhoneBoard? Board = null,
+    /// <summary>Game over: the cheers this player has sent, and how many they can still send.</summary>
+    IReadOnlyList<MyCheer>? MyCheers = null,
+    int CheersLeft = 0,
+    int CheerLength = 0);
+
+/// <summary>
+/// What the big screen shows, sent to every phone when there is no projector ("phone mode").
+/// Only the parts that belong to the current phase are filled.
+/// </summary>
+public sealed record PhoneBoard(
+    /// <summary>Lobby: everyone at the table, in join order.</summary>
+    IReadOnlyList<PlayerSummary> Players,
+    /// <summary>Question: how many have answered, out of the connected players.</summary>
+    int AnsweredCount,
+    int ConnectedCount,
+    /// <summary>Reveal: the question with its options, and the votes / right answer.</summary>
+    PublicQuestion? Question,
+    RevealInfo? Reveal,
+    /// <summary>Standings: everyone, best first.</summary>
+    IReadOnlyList<PlayerSummary> Standings,
+    /// <summary>Awards: every award and its winner.</summary>
+    IReadOnlyList<AwardView> Awards,
+    /// <summary>Game over: everyone's cheers (the host's hidden ones left out), oldest first.</summary>
+    IReadOnlyList<CheerView>? Cheers = null);
+
+/// <summary>A short message a player sends to the big screen once the game is over.</summary>
+public sealed record Cheer(Guid Id, Guid PlayerId, string Text, DateTimeOffset At, bool Hidden = false);
+
+/// <summary>A cheer with its sender, for the screens.</summary>
+public sealed record CheerView(Guid Id, string Text, DateTimeOffset At, PlayerSummary Player);
+
+/// <summary>One of the player's own cheers, on their phone.</summary>
+public sealed record MyCheer(string Text, bool Hidden);
 
 /// <summary>One line of a player's end-of-game recap: their answer next to the right one.</summary>
 public sealed record RecapItem(int Number, string Question, string YourAnswer, string? CorrectAnswer, int Points, bool Correct, bool Answered);

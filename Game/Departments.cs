@@ -47,8 +47,7 @@ public sealed partial class GameService
             if (_phase is Phase.Departments or Phase.Finished) return "The results are in. Departments can't change now.";
             player.Department = dept?.Name;
             SavePlayer(player);
-            await PushAdminAsync();
-            await PushPlayerAsync(player);
+            await PushChangeAsync(player);
             return null;
         }
         finally { _gate.Release(); }
