@@ -91,6 +91,7 @@
         <div class="timer-row"><b class="tok ${s.paused ? 'paused' : ''}" id="timer"></b>
           <span>${s.paused ? 'Paused' : s.phase === 'Question' ? `<b class="num">${s.answeredCount}</b> of ${connected} answered` : s.phase === 'Reading' ? 'Answers appear soon' : 'Get ready…'}</span></div>`;
     }
+    if (s.phase === 'Reveal' && s.reveal && s.phoneMode) return '';   // the reveal card below says it all
     if (s.phase === 'Reveal' && s.reveal) {
       const r = s.reveal;
       return `<p class="q">${esc(s.question.text)}</p><p class="sub">${r.answeredPlayers ? `${r.correctPlayers} of ${r.answeredPlayers} got it right` : 'Nobody answered'}</p>`;
@@ -101,6 +102,15 @@
     if (s.phase === 'Departments') return `<ol class="top">${(s.departmentResults || []).slice(0, 3).map(d => `<li><span class="dept-dot" style="background:${esc(d.color)}"></span><span>${esc(d.name)}</span><b class="num">${d.average.toFixed(2)}</b></li>`).join('')}</ol>`;
     if (s.phase === 'Awards') return `<p class="sub">${s.awards.length} award${s.awards.length === 1 ? '' : 's'} on the big screen</p>`;
     return `<p class="sub">Players are joining. Start when everyone is in.</p>${Qvizz.phoneModeToggle(s.phoneMode)}`;
+  }
+
+  // No projector: the host reads the answers off this phone instead of the big screen. During the question the
+  // options (nothing marked); after it, how everyone voted and the right answer, like the players' phones show.
+  function board(s) {
+    if (!s.phoneMode) return '';
+    if (s.phase === 'Question') return Qvizz.answersCard(s.question);
+    if (s.phase === 'Reveal') return Qvizz.revealCard(s.question, s.reveal);
+    return '';
   }
 
   // Game over: the players' cheers, newest first, each with a button to take it off every screen.
@@ -128,6 +138,7 @@
         <h2>${esc(status(s))}</h2>
         ${detail(s)}
       </section>
+      ${board(s)}
       <button class="btn plastic big ${p.cls || ''}" data-act="${p.act}" ${p.disabled ? 'disabled' : ''} ${p.confirm ? `data-confirm="${esc(p.confirm)}"` : ''}>${p.label}</button>
       ${s.phase === 'Question' ? `<button class="btn light plastic" data-act="EndQuestion"
         data-confirm="End this question now? Answers given so far are scored and the answer is shown.">End question now</button>` : ''}

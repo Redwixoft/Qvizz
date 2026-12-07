@@ -19,7 +19,7 @@ When you start a new game from the admin page, they join the new game by themsel
 
 After the game, on the final podium, about 7 in 10 bots send 1 to 3 cheers at random moments over the first 3 minutes,
 from a short "GG!" up to a full 100-character message. With 40 bots that is more than the 20 the big screen shows at once,
-so you also see the hold (the podium alone for 2 minutes), new cheers arriving, and the rotation every 10 seconds.
+so you also see the hold (the podium alone for 1 minute), new cheers arriving, and the rotation every 10 seconds.
 
 ## Keys while it runs
 

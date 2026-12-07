@@ -153,43 +153,8 @@
   };
 
   // Reveal: the question again, how everyone voted / the right order / the closest guesses, and the explanation.
-  function boardReveal(s) {
-    const q = s.board.question, r = s.board.reveal;
-    if (!q || !r) return '';
-    const first = r.firstCorrect.map(p => esc(p.nickname)).join(', ');
-    let meta = '', body = '';
-    if (q.type === 'MultipleChoice' || q.type === 'TrueFalse') {
-      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} got it right${first ? ` · first in: ${first}` : ''}`;
-      const total = Math.max(1, r.answeredPlayers);
-      body = `<ul class="board-votes">${q.options.map((o, i) => {
-        const win = i === r.correctIndex;
-        const pic = q.optionImages?.[i] ? `<img class="opic" src="${esc(q.optionImages[i])}" alt="">` : '';
-        return `<li class="${win ? 'win' : 'out'}" style="--v:${(r.optionCounts[i] / total) * 100}%">
-          <span class="ans-tok ${optClass(q.type, i)}">${win ? ICON.check('#fff') : LETTERS[i]}</span>${pic}
-          <span class="t">${esc(o || r.optionNames?.[i] || '')}</span><b class="num">${r.optionCounts[i]}</b></li>`;
-      }).join('')}</ul>`;
-    } else if (q.type === 'Grouping') {
-      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} matched every pair${first ? ` · first: ${first}` : ''}`;
-      body = `<ul class="board-pairs">${r.correctPairs.map(p => `<li><span>${item(p.left)}</span><i aria-hidden="true">→</i><span>${item(p.right)}</span></li>`).join('')}</ul>`;
-    } else if (q.type === 'Ordering') {
-      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} got the whole order right${first ? ` · first: ${first}` : ''}`;
-      const ends = q.topLabel || q.bottomLabel ? `<p class="board-ends">${esc(q.topLabel || '')}${q.topLabel && q.bottomLabel ? ' → ' : ''}${esc(q.bottomLabel || '')}</p>` : '';
-      body = `${ends}<ol class="board-order">${r.correctOrder.map((it, i) => `<li><b class="num">${i + 1}</b><span>${item(it)}</span>${r.answeredPlayers
-        ? `<em class="num" title="players who put it here">${r.placedRight[i]}/${r.answeredPlayers}</em>` : ''}</li>`).join('')}</ol>`;
-    } else {
-      meta = r.closestGuesses.length ? 'Closest guesses' : 'Nobody guessed this time';
-      body = `<div class="board-number"><b class="num">${fmt(r.correctNumber)}</b>${q.unit ? `<span>${esc(q.unit)}</span>` : ''}</div>
-        <ol class="board-closest">${r.closestGuesses.map(g => `<li>${face({ ...g })}<span>${esc(g.nickname)}</span><b class="num">${fmt(g.guess)}</b><em class="num">+${g.points}</em></li>`).join('')}</ol>`;
-    }
-    const pic = r.explanationImage || q.image;
-    return `<section class="board-card">
-      <h3>${esc(q.text)}</h3>
-      ${pic ? `<button type="button" class="qpic" aria-label="Show the picture full screen"><img src="${esc(pic)}" alt=""></button>` : ''}
-      <p class="board-meta">${meta}</p>
-      ${body}
-      ${r.explanation ? `<p class="board-why"><span>Why</span>${esc(r.explanation)}</p>` : ''}
-    </section>`;
-  }
+  // (shared with the host remote, see Qvizz.revealCard)
+  const boardReveal = s => Qvizz.revealCard(s.board.question, s.board.reveal);
 
   // Standings after each question: everyone, this player highlighted.
   function boardStandings(s) {
@@ -333,16 +298,7 @@
   // The question's picture, when the quiz says the phones should show it too. Tap it to see it full screen.
   const phonePic = s => s.question?.imageOnPhones && s.question.image
     ? `<button type="button" class="qpic" aria-label="Show the picture full screen"><img src="${esc(s.question.image)}" alt=""></button>` : '';
-  document.addEventListener('click', e => {
-    const open = e.target.closest('.qpic');
-    if (open) {
-      const z = document.createElement('div');
-      z.className = 'pic-zoom';
-      z.innerHTML = `<img src="${open.querySelector('img').getAttribute('src')}" alt=""><span>Tap to close</span>`;
-      z.onclick = () => z.remove();
-      document.body.append(z);
-    }
-  });
+  // (tapping it opens it full screen: common.js)
 
   async function send(method, ...args) {
     const err = await conn.invoke(method, ...args).catch(e => e.message);

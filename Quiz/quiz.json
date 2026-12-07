@@ -219,6 +219,13 @@
       "options": ["Štefan a bitches", "Michal a peasants", "Martin a squatters", "Julian a plebs"],
       "correctIndex": 3
     },
+    {
+      "type": "MultipleChoice",
+      "text": "Who had a presentation today on MoCa (morning call)?",
+      "options": ["Peter", "Andrej", "Roman", "Donald"],
+      "optionImages": ["/images/btcs-christmas-quiz/peterc.jpg", "/images/btcs-christmas-quiz/andrejm.jpg", "/images/btcs-christmas-quiz/romanp.jpg", "/images/btcs-christmas-quiz/donald.jpg"],
+      "correctIndex": 2
+    },
     // Keep this one LAST: new questions go before it.
     {
       "type": "ClosestNumber",

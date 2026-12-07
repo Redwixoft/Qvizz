@@ -19,7 +19,7 @@ public sealed class GameOptions
     public int EarlyEndSeconds { get; set; } = 3;
     public string QuizFile { get; set; } = "Quiz/quiz.json";
     /// <summary>How long the final podium has the big screen to itself before the players' cheers join it.</summary>
-    public int CheersDelaySeconds { get; set; } = 120;
+    public int CheersDelaySeconds { get; set; } = 60;
     /// <summary>Public address players open, e.g. "https://qvizz.up.railway.app/game". Shown as the lobby QR code.</summary>
     public string? PublicUrl { get; set; }
 }

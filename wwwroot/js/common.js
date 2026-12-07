@@ -138,11 +138,82 @@ const Qvizz = (() => {
     }
   }
 
+  // ---------- no projector: the big-screen content as a phone-sized card (players' phones and the host remote) ----------
+  // A question picture on a phone (player or host): tap it to see it full screen, tap again to close.
+  document.addEventListener('click', e => {
+    const open = e.target.closest('.qpic');
+    if (!open) return;
+    const z = document.createElement('div');
+    z.className = 'pic-zoom';
+    z.innerHTML = `<img src="${open.querySelector('img').getAttribute('src')}" alt=""><span>Tap to close</span>`;
+    z.onclick = () => z.remove();
+    document.body.append(z);
+  });
+
+  const qPic = src => src ?`<button type="button" class="qpic" aria-label="Show the picture full screen"><img src="${esc(src)}" alt=""></button>` : '';
+
+  /** While a question runs: its answers to read out (no right answer marked). */
+  function answersCard(q) {
+    if (!q) return '';
+    let body = '';
+    if (q.type === 'MultipleChoice' || q.type === 'TrueFalse') {
+      body = `<ul class="board-votes plain">${q.options.map((o, i) => `<li>
+        <span class="ans-tok ${optClass(q.type, i)}">${LETTERS[i]}</span>${q.optionImages?.[i] ? `<img class="opic" src="${esc(q.optionImages[i])}" alt="">` : ''}
+        <span class="t">${esc(o)}</span></li>`).join('')}</ul>`;
+    } else if (q.type === 'Grouping') {
+      body = `<div class="board-match"><ol>${q.groupLeft.map(l => `<li>${item(l)}</li>`).join('')}</ol>
+        <ul>${q.groupRight.map(r => `<li>${item(r)}</li>`).join('')}</ul></div>`;
+    } else if (q.type === 'Ordering') {
+      const ends = q.topLabel || q.bottomLabel ? `<p class="board-ends">${esc(q.topLabel || '')}${q.topLabel && q.bottomLabel ? ' → ' : ''}${esc(q.bottomLabel || '')}</p>` : '';
+      body = `${ends}<ul class="board-order plain">${q.orderItems.map(it => `<li><span>${item(it)}</span></li>`).join('')}</ul>`;
+    } else {
+      body = `<p class="board-meta">Everyone types a number${q.unit ? ` (${esc(q.unit)})` : ''}; the closest guess wins.</p>`;
+    }
+    return `<section class="board-card">${qPic(q.image)}${body}</section>`;
+  }
+
+  /** After the question: the votes / right pairs / right order / closest guesses, and the explanation. */
+  function revealCard(q, r) {
+    if (!q || !r) return '';
+    const first = r.firstCorrect.map(p => esc(p.nickname)).join(', ');
+    let meta = '', body = '';
+    if (q.type === 'MultipleChoice' || q.type === 'TrueFalse') {
+      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} got it right${first ? ` · first in: ${first}` : ''}`;
+      const total = Math.max(1, r.answeredPlayers);
+      body = `<ul class="board-votes">${q.options.map((o, i) => {
+        const win = i === r.correctIndex;
+        const pic = q.optionImages?.[i] ? `<img class="opic" src="${esc(q.optionImages[i])}" alt="">` : '';
+        return `<li class="${win ? 'win' : 'out'}" style="--v:${(r.optionCounts[i] / total) * 100}%">
+          <span class="ans-tok ${optClass(q.type, i)}">${win ? ICON.check('#fff') : LETTERS[i]}</span>${pic}
+          <span class="t">${esc(o || r.optionNames?.[i] || '')}</span><b class="num">${r.optionCounts[i]}</b></li>`;
+      }).join('')}</ul>`;
+    } else if (q.type === 'Grouping') {
+      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} matched every pair${first ? ` · first: ${first}` : ''}`;
+      body = `<ul class="board-pairs">${r.correctPairs.map(p => `<li><span>${item(p.left)}</span><i aria-hidden="true">→</i><span>${item(p.right)}</span></li>`).join('')}</ul>`;
+    } else if (q.type === 'Ordering') {
+      meta = !r.answeredPlayers ? 'Nobody answered this one' : `<b>${r.correctPlayers}</b> of ${r.answeredPlayers} got the whole order right${first ? ` · first: ${first}` : ''}`;
+      const ends = q.topLabel || q.bottomLabel ? `<p class="board-ends">${esc(q.topLabel || '')}${q.topLabel && q.bottomLabel ? ' → ' : ''}${esc(q.bottomLabel || '')}</p>` : '';
+      body = `${ends}<ol class="board-order">${r.correctOrder.map((it, i) => `<li><b class="num">${i + 1}</b><span>${item(it)}</span>${r.answeredPlayers
+        ? `<em class="num" title="players who put it here">${r.placedRight[i]}/${r.answeredPlayers}</em>` : ''}</li>`).join('')}</ol>`;
+    } else {
+      meta = r.closestGuesses.length ? 'Closest guesses' : 'Nobody guessed this time';
+      body = `<div class="board-number"><b class="num">${fmt(r.correctNumber)}</b>${q.unit ? `<span>${esc(q.unit)}</span>` : ''}</div>
+        <ol class="board-closest">${r.closestGuesses.map(g => `<li>${face({ ...g })}<span>${esc(g.nickname)}</span><b class="num">${fmt(g.guess)}</b><em class="num">+${g.points}</em></li>`).join('')}</ol>`;
+    }
+    return `<section class="board-card">
+      <h3>${esc(q.text)}</h3>
+      ${qPic(r.explanationImage || q.image)}
+      <p class="board-meta">${meta}</p>
+      ${body}
+      ${r.explanation ? `<p class="board-why"><span>Why</span>${esc(r.explanation)}</p>` : ''}
+    </section>`;
+  }
+
   /** Lobby switch on the presenter screen and the host remote: no projector, so the phones show everything. */
   const phoneModeToggle = on => `<label class="phone-mode ${on ? 'on' : ''}">
       <input type="checkbox" data-phone-mode ${on ? 'checked' : ''}>
       <span><b>No projector</b><small>Show everything on the players' phones</small></span>
     </label>`;
 
-  return { phoneModeToggle, LETTERS, PLAYER_COLOURS, colourOf, esc, $, face, item, optClass, fmt, ICON, move, Countdown, renderTimer, connect, toast, fitNames };
+  return { phoneModeToggle, answersCard, revealCard, LETTERS, PLAYER_COLOURS, colourOf, esc, $, face, item, optClass, fmt, ICON, move, Countdown, renderTimer, connect, toast, fitNames };
 })();
