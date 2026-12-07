@@ -166,15 +166,22 @@
     // a small remove button for the host, shown on hover / keyboard focus
     const kick = p => `<button type="button" class="kick" data-kick="${p.id}" data-name="${esc(p.nickname)}" aria-label="Remove ${esc(p.nickname)}">${ICON.cross('#14213d')}</button>`;
 
-    const tier = n <= 18 ? { w: 150, h: 152, face: 92, name: 22, tags: false }
-      : n <= 40 ? { w: 112, h: 116, face: 64, name: 17, tags: false }
-      : n <= 68 ? { w: 196, h: 48, name: 20, tags: true }
-      : { w: 140, h: 40, name: 16, tags: true };
-    // the Christmas ticker takes the bottom 58px, so seats stop above it
-    const spots = seatSpots(tier.w, tier.h, Festive.on ? 828 : AREA.bottom);
+    // The biggest seat size that has a seat for everyone (never two players on one spot): faces up to 50 players,
+    // name tags above that. The Christmas ticker takes the bottom 58px, so seats stop above it.
+    const bottom = Festive.on ? 828 : AREA.bottom;
+    const tiers = [
+      { w: 150, h: 152, face: 92, name: 22, max: 18 },
+      { w: 112, h: 116, face: 64, name: 17, max: 40 },
+      { w: 100, h: 100, face: 54, name: 15, max: 50, nudge: .1 },
+      { w: 196, h: 48, name: 20, tags: true, max: 68 },
+      { w: 140, h: 40, name: 16, tags: true, max: Infinity }
+    ];
+    const tier = tiers.find(t => n <= t.max && seatSpots(t.w, t.h, bottom).length >= n) || tiers[tiers.length - 1];
+    const spots = seatSpots(tier.w, tier.h, bottom);
+    const nudge = tier.nudge ?? .18;   // tightly packed seats wobble less, so neighbours don't touch
     const pieces = bySeat.map((p, i) => {
       const spot = spots[i % spots.length], j = wobble(p.seat);
-      const style = `left:${spot.x + (j - .5) * tier.w * .18}px;top:${spot.y + (wobble(p.seat + 99) - .5) * tier.h * .18}px;` +
+      const style = `left:${spot.x + (j - .5) * tier.w * nudge}px;top:${spot.y + (wobble(p.seat + 99) - .5) * tier.h * nudge}px;` +
         `--tilt:${(j - .5) * (tier.tags ? 6 : 10)}deg;--pc:${colourOf(p)};--face:${tier.face}px;--name:${tier.name}px;width:${tier.w - 14}px`;
       return tier.tags
         ? `<div class="piece tag ${cls(p)}" style="${style}"><i></i><span>${esc(p.nickname)}</span>${kick(p)}</div>`
